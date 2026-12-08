@@ -4,6 +4,10 @@ Game nuôi cá thư giãn trên trình duyệt (tối ưu iPad / Safari), tiến
 
 Người chơi đặt tên cá, chọn chủng loại + màu, cho ăn, chơi ném bóng, và **đi làm** (freelancer) để kiếm **xu** mua thức ăn.
 
+## Chơi online
+
+https://dariellucas.github.io/my-fish/
+
 ## Chạy local
 
 ```bash
