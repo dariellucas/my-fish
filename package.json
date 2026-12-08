@@ -1,0 +1,9 @@
+{
+  "name": "my-fish",
+  "private": true,
+  "version": "1.0.0",
+  "description": "My Fish — nuôi cá thư giãn trên trình duyệt",
+  "scripts": {
+    "start": "npx --yes serve -l 5173 ."
+  }
+}

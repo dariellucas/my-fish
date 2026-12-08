@@ -1,0 +1,31 @@
+id	type	reward	title	story	prompt	mode	choice1	choice2	choice3	choice4	answer	answers
+math-1	math	15	Phóng tên lửa lên Mặt Trăng	Các nhà khoa học vũ trụ cần tính nhanh trước khi đếm ngược!	12 + 7 = ?	choice	17	18	19	16	19	19
+math-2	math	15	Đếm nhiên liệu tên lửa	Kho chứa còn thiếu một phép tính nhỏ.	25 - 8 = ?	choice	16	17	18	15	17	17
+math-3	math	15	Số ghế trên tàu vũ trụ	Phi hành đoàn cần biết còn bao nhiêu chỗ trống.	9 + 14 = ?	type					23	23
+math-4	math	15	Tính sao trên bản đồ	Kính thiên văn bị mờ — giúp đếm giúp nhé!	30 - 12 = ?	choice	16	18	20	22	18	18
+math-5	math	15	Nạp pin robot	Robot cần đúng số pin để khởi động.	6 + 6 + 6 = ?	choice	16	18	20	12	18	18
+math-6	math	15	Đếm bọt khí trong bể	Trạm nghiên cứu cá… trên không gian!	40 - 15 = ?	type					25	25
+math-7	math	15	Tọa độ hành tinh	Nhập đúng tổng để khóa tọa độ.	18 + 9 = ?	choice	26	27	28	29	27	27
+math-8	math	15	Chia kẹo cho phi hành gia	Mỗi người một ít — còn lại bao nhiêu?	50 - 23 = ?	type					27	27
+math-9	math	15	Tốc độ tàu nhỏ	Cộng hai số tốc độ để kiểm tra an toàn.	11 + 22 = ?	choice	32	33	34	31	33	33
+math-10	math	15	Ngày phóng tên lửa	Hôm nay là ngày… bao nhiêu?	100 - 45 = ?	choice	55	65	45	54	55	55
+tr-1	translate	20	Người ngoài hành tinh cần từ điển	Alien muốn nói chuyện với Trái Đất. Dịch giúp từ này!	Dịch sang tiếng Anh: cá	choice	cat	fish	bird	dog	fish	fish
+tr-2	translate	20	Radio vũ trụ bị nhiễu	Cần đúng từ tiếng Anh để mở kênh.	Dịch sang tiếng Anh: nước	type					water	water
+tr-3	translate	20	Thiệp chào từ Sao Hỏa	Viết giúp một từ màu sắc.	Dịch sang tiếng Anh: đỏ	choice	blue	green	red	yellow	red	red
+tr-4	translate	20	Dạy robot nói chuyện	Robot đang học tiếng Anh cơ bản.	Dịch sang tiếng Anh: xin chào	type					hello	hello|hi
+tr-5	translate	20	Menu nhà hàng vũ trụ	Thêm món vào thực đơn tiếng Anh.	Dịch sang tiếng Anh: táo	choice	apple	orange	banana	grape	apple	apple
+tr-6	translate	20	Bản đồ đại dương	Ghi chú tiếng Anh trên bản đồ.	Dịch sang tiếng Anh: biển	type					sea	sea|ocean
+tr-7	translate	20	Thư cảm ơn alien	Họ muốn hiểu câu này.	Dịch sang tiếng Anh: cảm ơn	choice	sorry	please	thanks	bye	thanks	thanks
+tr-8	translate	20	Bảng tên thú cưng	Dịch tên loài vật nhỏ.	Dịch sang tiếng Anh: mèo	type					cat	cat
+tr-9	translate	20	Bài hát Trái Đất	Một câu ngắn để hát cùng alien.	Dịch sang tiếng Anh: tôi yêu bạn	type					i love you	i love you|i love u
+tr-10	translate	20	Đèn tín hiệu màu	Chọn đúng màu tiếng Anh.	Dịch sang tiếng Anh: xanh dương	choice	green	blue	purple	black	blue	blue
+quiz-1	quiz	18	Câu đố của thủy thần	Thủy thần muốn kiểm tra sự thông minh của bạn!	Con gì kêu gáy sáng sớm?	choice	Mèo	Gà trống	Cá	Vịt	Gà trống	Gà trống
+quiz-2	quiz	18	Đoán từ: dưới nước	Gợi ý: bơi, có vây, sống trong bể.	Đó là con gì? (gõ tiếng Việt)	type					cá	cá|ca
+quiz-3	quiz	18	Câu đố nhà khoa học	Họ cười toe toét khi có đáp án đúng.	Cái gì càng lấy càng lớn? (gợi ý: lỗ)	choice	Cái túi	Cái lỗ	Cái hộp	Cái bàn	Cái lỗ	Cái lỗ
+quiz-4	quiz	18	Đoán từ: bầu trời	Ban đêm lấp lánh…	Đó là gì? (gõ: ngôi sao / sao)	type					sao	sao|ngôi sao|ngoi sao
+quiz-5	quiz	18	Đố vui lớp 2	Một câu đố vui để khởi động đầu óc.	Con gì mang chữ cái đi khắp nơi?	choice	Con kiến	Con ong	Con voi	Con ngựa	Con ong	Con ong
+quiz-6	quiz	18	Đoán từ: uống mỗi ngày	Trong suốt, không màu, rất cần cho cá và người.	Đó là gì?	type					nước	nước|nuoc
+quiz-7	quiz	18	Câu đố quả bóng	Giống trò chơi với cá của bạn!	Quả gì không ăn được nhưng hay chơi?	choice	Quả bóng	Quả táo	Quả cam	Quả lê	Quả bóng	Quả bóng
+quiz-8	quiz	18	Đoán từ: mùa nóng	Trời nắng, thích kem và biển.	Đó là mùa gì?	type					hè	hè|mùa hè|he|mua he
+quiz-9	quiz	18	Đố vui số đếm	Alien cũng thích đếm!	Số nào lớn hơn: 19 hay 91?	choice	19	91	Bằng nhau	Không biết	91	91
+quiz-10	quiz	18	Đoán từ: bạn tốt của cá	Người cho cá ăn và chơi bóng cùng cá.	Đó là ai? (gợi ý: bạn)	type					bạn	bạn|ban|người bạn|ban be|bạn bè

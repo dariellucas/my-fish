@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*
+agent-tools-*.json
+google-apps-script/cdp-payload.json
+google-apps-script/set-monaco-expr.js
+.vscode/
+.idea/

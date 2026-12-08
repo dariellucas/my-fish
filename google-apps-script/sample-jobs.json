@@ -1,0 +1,521 @@
+[
+  {
+    "id": "math-1",
+    "type": "math",
+    "reward": 15,
+    "title": "Phóng tên lửa lên Mặt Trăng",
+    "story": "Các nhà khoa học vũ trụ cần tính nhanh trước khi đếm ngược!",
+    "prompt": "12 + 7 = ?",
+    "mode": "choice",
+    "choices": [
+      "17",
+      "18",
+      "19",
+      "16"
+    ],
+    "answer": "19",
+    "answers": [
+      "19"
+    ]
+  },
+  {
+    "id": "math-2",
+    "type": "math",
+    "reward": 15,
+    "title": "Đếm nhiên liệu tên lửa",
+    "story": "Kho chứa còn thiếu một phép tính nhỏ.",
+    "prompt": "25 - 8 = ?",
+    "mode": "choice",
+    "choices": [
+      "16",
+      "17",
+      "18",
+      "15"
+    ],
+    "answer": "17",
+    "answers": [
+      "17"
+    ]
+  },
+  {
+    "id": "math-3",
+    "type": "math",
+    "reward": 15,
+    "title": "Số ghế trên tàu vũ trụ",
+    "story": "Phi hành đoàn cần biết còn bao nhiêu chỗ trống.",
+    "prompt": "9 + 14 = ?",
+    "mode": "type",
+    "choices": [],
+    "answer": "23",
+    "answers": [
+      "23"
+    ]
+  },
+  {
+    "id": "math-4",
+    "type": "math",
+    "reward": 15,
+    "title": "Tính sao trên bản đồ",
+    "story": "Kính thiên văn bị mờ — giúp đếm giúp nhé!",
+    "prompt": "30 - 12 = ?",
+    "mode": "choice",
+    "choices": [
+      "16",
+      "18",
+      "20",
+      "22"
+    ],
+    "answer": "18",
+    "answers": [
+      "18"
+    ]
+  },
+  {
+    "id": "math-5",
+    "type": "math",
+    "reward": 15,
+    "title": "Nạp pin robot",
+    "story": "Robot cần đúng số pin để khởi động.",
+    "prompt": "6 + 6 + 6 = ?",
+    "mode": "choice",
+    "choices": [
+      "16",
+      "18",
+      "20",
+      "12"
+    ],
+    "answer": "18",
+    "answers": [
+      "18"
+    ]
+  },
+  {
+    "id": "math-6",
+    "type": "math",
+    "reward": 15,
+    "title": "Đếm bọt khí trong bể",
+    "story": "Trạm nghiên cứu cá… trên không gian!",
+    "prompt": "40 - 15 = ?",
+    "mode": "type",
+    "choices": [],
+    "answer": "25",
+    "answers": [
+      "25"
+    ]
+  },
+  {
+    "id": "math-7",
+    "type": "math",
+    "reward": 15,
+    "title": "Tọa độ hành tinh",
+    "story": "Nhập đúng tổng để khóa tọa độ.",
+    "prompt": "18 + 9 = ?",
+    "mode": "choice",
+    "choices": [
+      "26",
+      "27",
+      "28",
+      "29"
+    ],
+    "answer": "27",
+    "answers": [
+      "27"
+    ]
+  },
+  {
+    "id": "math-8",
+    "type": "math",
+    "reward": 15,
+    "title": "Chia kẹo cho phi hành gia",
+    "story": "Mỗi người một ít — còn lại bao nhiêu?",
+    "prompt": "50 - 23 = ?",
+    "mode": "type",
+    "choices": [],
+    "answer": "27",
+    "answers": [
+      "27"
+    ]
+  },
+  {
+    "id": "math-9",
+    "type": "math",
+    "reward": 15,
+    "title": "Tốc độ tàu nhỏ",
+    "story": "Cộng hai số tốc độ để kiểm tra an toàn.",
+    "prompt": "11 + 22 = ?",
+    "mode": "choice",
+    "choices": [
+      "32",
+      "33",
+      "34",
+      "31"
+    ],
+    "answer": "33",
+    "answers": [
+      "33"
+    ]
+  },
+  {
+    "id": "math-10",
+    "type": "math",
+    "reward": 15,
+    "title": "Ngày phóng tên lửa",
+    "story": "Hôm nay là ngày… bao nhiêu?",
+    "prompt": "100 - 45 = ?",
+    "mode": "choice",
+    "choices": [
+      "55",
+      "65",
+      "45",
+      "54"
+    ],
+    "answer": "55",
+    "answers": [
+      "55"
+    ]
+  },
+  {
+    "id": "tr-1",
+    "type": "translate",
+    "reward": 20,
+    "title": "Người ngoài hành tinh cần từ điển",
+    "story": "Alien muốn nói chuyện với Trái Đất. Dịch giúp từ này!",
+    "prompt": "Dịch sang tiếng Anh: cá",
+    "mode": "choice",
+    "choices": [
+      "cat",
+      "fish",
+      "bird",
+      "dog"
+    ],
+    "answer": "fish",
+    "answers": [
+      "fish"
+    ]
+  },
+  {
+    "id": "tr-2",
+    "type": "translate",
+    "reward": 20,
+    "title": "Radio vũ trụ bị nhiễu",
+    "story": "Cần đúng từ tiếng Anh để mở kênh.",
+    "prompt": "Dịch sang tiếng Anh: nước",
+    "mode": "type",
+    "choices": [],
+    "answer": "water",
+    "answers": [
+      "water"
+    ]
+  },
+  {
+    "id": "tr-3",
+    "type": "translate",
+    "reward": 20,
+    "title": "Thiệp chào từ Sao Hỏa",
+    "story": "Viết giúp một từ màu sắc.",
+    "prompt": "Dịch sang tiếng Anh: đỏ",
+    "mode": "choice",
+    "choices": [
+      "blue",
+      "green",
+      "red",
+      "yellow"
+    ],
+    "answer": "red",
+    "answers": [
+      "red"
+    ]
+  },
+  {
+    "id": "tr-4",
+    "type": "translate",
+    "reward": 20,
+    "title": "Dạy robot nói chuyện",
+    "story": "Robot đang học tiếng Anh cơ bản.",
+    "prompt": "Dịch sang tiếng Anh: xin chào",
+    "mode": "type",
+    "choices": [],
+    "answer": "hello",
+    "answers": [
+      "hello",
+      "hi"
+    ]
+  },
+  {
+    "id": "tr-5",
+    "type": "translate",
+    "reward": 20,
+    "title": "Menu nhà hàng vũ trụ",
+    "story": "Thêm món vào thực đơn tiếng Anh.",
+    "prompt": "Dịch sang tiếng Anh: táo",
+    "mode": "choice",
+    "choices": [
+      "apple",
+      "orange",
+      "banana",
+      "grape"
+    ],
+    "answer": "apple",
+    "answers": [
+      "apple"
+    ]
+  },
+  {
+    "id": "tr-6",
+    "type": "translate",
+    "reward": 20,
+    "title": "Bản đồ đại dương",
+    "story": "Ghi chú tiếng Anh trên bản đồ.",
+    "prompt": "Dịch sang tiếng Anh: biển",
+    "mode": "type",
+    "choices": [],
+    "answer": "sea",
+    "answers": [
+      "sea",
+      "ocean"
+    ]
+  },
+  {
+    "id": "tr-7",
+    "type": "translate",
+    "reward": 20,
+    "title": "Thư cảm ơn alien",
+    "story": "Họ muốn hiểu câu này.",
+    "prompt": "Dịch sang tiếng Anh: cảm ơn",
+    "mode": "choice",
+    "choices": [
+      "sorry",
+      "please",
+      "thanks",
+      "bye"
+    ],
+    "answer": "thanks",
+    "answers": [
+      "thanks"
+    ]
+  },
+  {
+    "id": "tr-8",
+    "type": "translate",
+    "reward": 20,
+    "title": "Bảng tên thú cưng",
+    "story": "Dịch tên loài vật nhỏ.",
+    "prompt": "Dịch sang tiếng Anh: mèo",
+    "mode": "type",
+    "choices": [],
+    "answer": "cat",
+    "answers": [
+      "cat"
+    ]
+  },
+  {
+    "id": "tr-9",
+    "type": "translate",
+    "reward": 20,
+    "title": "Bài hát Trái Đất",
+    "story": "Một câu ngắn để hát cùng alien.",
+    "prompt": "Dịch sang tiếng Anh: tôi yêu bạn",
+    "mode": "type",
+    "choices": [],
+    "answer": "i love you",
+    "answers": [
+      "i love you",
+      "i love u"
+    ]
+  },
+  {
+    "id": "tr-10",
+    "type": "translate",
+    "reward": 20,
+    "title": "Đèn tín hiệu màu",
+    "story": "Chọn đúng màu tiếng Anh.",
+    "prompt": "Dịch sang tiếng Anh: xanh dương",
+    "mode": "choice",
+    "choices": [
+      "green",
+      "blue",
+      "purple",
+      "black"
+    ],
+    "answer": "blue",
+    "answers": [
+      "blue"
+    ]
+  },
+  {
+    "id": "quiz-1",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Câu đố của thủy thần",
+    "story": "Thủy thần muốn kiểm tra sự thông minh của bạn!",
+    "prompt": "Con gì kêu gáy sáng sớm?",
+    "mode": "choice",
+    "choices": [
+      "Mèo",
+      "Gà trống",
+      "Cá",
+      "Vịt"
+    ],
+    "answer": "Gà trống",
+    "answers": [
+      "Gà trống"
+    ]
+  },
+  {
+    "id": "quiz-2",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Đoán từ: dưới nước",
+    "story": "Gợi ý: bơi, có vây, sống trong bể.",
+    "prompt": "Đó là con gì? (gõ tiếng Việt)",
+    "mode": "type",
+    "choices": [],
+    "answer": "cá",
+    "answers": [
+      "cá",
+      "ca"
+    ]
+  },
+  {
+    "id": "quiz-3",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Câu đố nhà khoa học",
+    "story": "Họ cười toe toét khi có đáp án đúng.",
+    "prompt": "Cái gì càng lấy càng lớn? (gợi ý: lỗ)",
+    "mode": "choice",
+    "choices": [
+      "Cái túi",
+      "Cái lỗ",
+      "Cái hộp",
+      "Cái bàn"
+    ],
+    "answer": "Cái lỗ",
+    "answers": [
+      "Cái lỗ"
+    ]
+  },
+  {
+    "id": "quiz-4",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Đoán từ: bầu trời",
+    "story": "Ban đêm lấp lánh…",
+    "prompt": "Đó là gì? (gõ: ngôi sao / sao)",
+    "mode": "type",
+    "choices": [],
+    "answer": "sao",
+    "answers": [
+      "sao",
+      "ngôi sao",
+      "ngoi sao"
+    ]
+  },
+  {
+    "id": "quiz-5",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Đố vui lớp 2",
+    "story": "Một câu đố vui để khởi động đầu óc.",
+    "prompt": "Con gì mang chữ cái đi khắp nơi?",
+    "mode": "choice",
+    "choices": [
+      "Con kiến",
+      "Con ong",
+      "Con voi",
+      "Con ngựa"
+    ],
+    "answer": "Con ong",
+    "answers": [
+      "Con ong"
+    ]
+  },
+  {
+    "id": "quiz-6",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Đoán từ: uống mỗi ngày",
+    "story": "Trong suốt, không màu, rất cần cho cá và người.",
+    "prompt": "Đó là gì?",
+    "mode": "type",
+    "choices": [],
+    "answer": "nước",
+    "answers": [
+      "nước",
+      "nuoc"
+    ]
+  },
+  {
+    "id": "quiz-7",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Câu đố quả bóng",
+    "story": "Giống trò chơi với cá của bạn!",
+    "prompt": "Quả gì không ăn được nhưng hay chơi?",
+    "mode": "choice",
+    "choices": [
+      "Quả bóng",
+      "Quả táo",
+      "Quả cam",
+      "Quả lê"
+    ],
+    "answer": "Quả bóng",
+    "answers": [
+      "Quả bóng"
+    ]
+  },
+  {
+    "id": "quiz-8",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Đoán từ: mùa nóng",
+    "story": "Trời nắng, thích kem và biển.",
+    "prompt": "Đó là mùa gì?",
+    "mode": "type",
+    "choices": [],
+    "answer": "hè",
+    "answers": [
+      "hè",
+      "mùa hè",
+      "he",
+      "mua he"
+    ]
+  },
+  {
+    "id": "quiz-9",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Đố vui số đếm",
+    "story": "Alien cũng thích đếm!",
+    "prompt": "Số nào lớn hơn: 19 hay 91?",
+    "mode": "choice",
+    "choices": [
+      "19",
+      "91",
+      "Bằng nhau",
+      "Không biết"
+    ],
+    "answer": "91",
+    "answers": [
+      "91"
+    ]
+  },
+  {
+    "id": "quiz-10",
+    "type": "quiz",
+    "reward": 18,
+    "title": "Đoán từ: bạn tốt của cá",
+    "story": "Người cho cá ăn và chơi bóng cùng cá.",
+    "prompt": "Đó là ai? (gợi ý: bạn)",
+    "mode": "type",
+    "choices": [],
+    "answer": "bạn",
+    "answers": [
+      "bạn",
+      "ban",
+      "người bạn",
+      "ban be",
+      "bạn bè"
+    ]
+  }
+]

@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>My Fish</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Màn hình tạo cá -->
+    <section id="setup" class="screen hidden">
+      <div class="setup-card">
+        <h1 class="brand">My Fish</h1>
+        <p class="setup-hint">Tạo bạn cá của con</p>
+
+        <label class="field">
+          <span>Tên cá</span>
+          <input id="name-input" type="text" maxlength="16" placeholder="Ví dụ: Bống" autocomplete="off" />
+        </label>
+
+        <div class="field">
+          <span>Chủng loại</span>
+          <div id="species-picks" class="chip-row"></div>
+        </div>
+
+        <div class="field">
+          <span>Màu sắc</span>
+          <div id="color-picks" class="color-row"></div>
+        </div>
+
+        <canvas id="preview-canvas" width="280" height="160" aria-hidden="true"></canvas>
+
+        <button id="btn-create" class="btn primary" type="button">Bắt đầu nuôi</button>
+      </div>
+    </section>
+
+    <!-- Màn hình chơi -->
+    <section id="play" class="screen hidden">
+      <header class="top-bar">
+        <div class="identity">
+          <h1 class="brand-sm">My Fish</h1>
+          <p id="fish-name-label" class="fish-name"></p>
+        </div>
+        <div class="meters">
+          <div class="meter coins-meter" title="Xu">
+            <span class="meter-icon" aria-hidden="true">🪙</span>
+            <span class="meter-label">Xu</span>
+            <span id="coins-label" class="coins-label">0 xu</span>
+          </div>
+          <div class="meter" title="Độ no">
+            <span class="meter-icon" aria-hidden="true">🍽</span>
+            <span class="meter-label">No</span>
+            <div class="meter-track"><div id="hunger-bar" class="meter-fill hunger"></div></div>
+          </div>
+          <div class="meter" title="Tâm trạng">
+            <span class="meter-icon" aria-hidden="true">💛</span>
+            <span class="meter-label">Tâm trạng</span>
+            <div class="meter-track"><div id="mood-bar" class="meter-fill mood"></div></div>
+          </div>
+          <div class="meter emotion-meter" title="Cảm xúc">
+            <span class="meter-icon" aria-hidden="true">🙂</span>
+            <span class="meter-label">Cảm xúc</span>
+            <span id="emotion-label" class="emotion-label">Vui</span>
+          </div>
+        </div>
+        <button id="btn-customize" class="btn ghost" type="button">Vẻ ngoài</button>
+      </header>
+
+      <div class="stage-wrap">
+        <canvas id="game-canvas"></canvas>
+        <p id="hint" class="hint"></p>
+      </div>
+
+      <nav class="actions actions-3">
+        <button id="btn-feed" class="btn action" type="button">
+          <span class="action-emoji" aria-hidden="true">🍽</span>
+          <span id="feed-label">Cho ăn · 10 xu</span>
+        </button>
+        <button id="btn-work" class="btn action" type="button">
+          <span class="action-emoji" aria-hidden="true">💼</span>
+          Đi làm
+        </button>
+        <button id="btn-play-ball" class="btn action" type="button">
+          <span class="action-emoji" aria-hidden="true">🎾</span>
+          Chơi bóng
+        </button>
+      </nav>
+    </section>
+
+    <!-- Modal đổi skin -->
+    <div id="customize-modal" class="modal hidden" role="dialog" aria-labelledby="customize-title">
+      <div class="modal-card">
+        <h2 id="customize-title">Đổi vẻ ngoài</h2>
+        <canvas id="skin-preview-canvas" width="320" height="160" aria-hidden="true"></canvas>
+        <div class="field">
+          <span>Chủng loại</span>
+          <div id="modal-species" class="chip-row"></div>
+        </div>
+        <div class="field">
+          <span>Màu sắc</span>
+          <div id="modal-colors" class="color-row"></div>
+        </div>
+        <div class="customize-actions">
+          <button id="btn-close-customize" class="btn primary" type="button">Xong</button>
+          <button id="btn-new-fish" class="btn ghost dark danger" type="button">Cá mới…</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal bảng việc / làm bài -->
+    <div id="work-modal" class="modal hidden" role="dialog" aria-labelledby="work-title">
+      <div class="modal-card work-card">
+        <div id="work-board-view">
+          <div class="work-header">
+            <h2 id="work-title">Bảng việc làm</h2>
+            <button id="btn-close-work" class="btn ghost dark" type="button">Đóng</button>
+          </div>
+          <p class="work-sub">Chọn một job freelancer để kiếm xu mua thức ăn.</p>
+          <div id="job-list" class="job-list"></div>
+        </div>
+
+        <div id="work-play-view" class="hidden">
+          <button id="btn-back-board" class="btn ghost dark" type="button">← Danh sách</button>
+          <p id="job-story" class="job-story"></p>
+          <h3 id="job-play-title" class="job-play-title"></h3>
+          <p id="job-prompt" class="job-prompt"></p>
+          <div id="job-choices" class="job-choices"></div>
+          <div id="job-type-wrap" class="job-type-wrap hidden">
+            <input id="job-type-input" type="text" maxlength="40" placeholder="Gõ đáp án..." autocomplete="off" />
+          </div>
+          <p id="job-feedback" class="job-feedback" aria-live="polite"></p>
+          <button id="btn-submit-job" class="btn primary" type="button">Gửi đáp án</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
