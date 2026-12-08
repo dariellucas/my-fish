@@ -22,13 +22,17 @@
 
 ## Loài cá
 
+Art: **kawaii góc 3/4** vẽ bằng Canvas ([`js/fish.js`](../js/fish.js)) — luôn **hai mắt** (mắt gần to hơn, mắt xa hẹp hơn; cá hề và betta có mắt xa nhô khỏi trán), mồm nằm giữa hai mắt, má hồng, viền đậm, hoa tiết clip trong thân. **Không** dùng sprite PNG. Màu trong `COLORS` là **màu chủ đạo** của thân. Sọc, đốm, vây và mống mắt là màu phụ tự phối (cùng họ màu hoặc lệch khoảng 150°) để vẫn tương phản. Dải trắng của cá hề giữ màu trắng.
+
 | ID | Tên | Shape | Đặc điểm nhìn |
 |----|-----|-------|----------------|
-| `vang` | Cá vàng | `goldfish` | Thân cao tròn, đuôi xòe quạt đôi, vảy gợi ý |
-| `he` | Cá hề | `clown` | Oval, sọc trắng viền tối, vây lưng nhọn |
-| `betta` | Cá betta | `betta` | Vây đuôi + lưng dài bay |
-| `neon` | Cá neon | `neon` | Thân dài mảnh, sọc neon xanh + hồng |
-| `mun` | Cá mún | `blob` | Ú nu, má phồng, mắt to, đuôi tí |
+| `vang` | Cá vàng | `goldfish` | Thân tròn viền tím, mặt vàng, sọc cam về phía đuôi, mắt hạt đậu, miệng chữ U |
+| `he` | Cá hề | `clown` | Thân cam bầu, hai dải trắng viền navy, mắt cartoon xanh (mắt xa nhô trán), cười rộng |
+| `betta` | Cá betta | `betta` | Đầu vàng, thân xanh sọc vàng, vây cam gai / xẻ, mắt xa nhô trán, miệng tam giác |
+| `neon` | Cá neon | `neon` | Mặt ngọc, sọc sóng và đốm cam, mắt tím, miệng chữ D có lưỡi, vây sọc cam–xanh |
+| `mun` | Cá mún | `blob` | Tròn hai tông ngọc–xanh dương, vảy lưng, mắt anime, môi chữ c, vây xanh chuyển lime |
+
+Cảm xúc trên mặt: `happy` (lông mày nâng, má rõ, miệng cười riêng từng loài), `neutral` (mỉm ngắn), `sad` / `hungry` (lông mày cụp, mí trễ), `chomp` (há miệng + lưỡi). Nháy mắt: `^ ^` khi vui, `u u` khi bình thường / buồn / đói.
 
 Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 

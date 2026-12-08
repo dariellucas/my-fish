@@ -6,12 +6,20 @@ import {
   PLAY_NEGLECT,
   PLAY_MOOD_BOOST,
   HOVER_PLAY,
+  MAX_PLACED_DECOR,
   getEmotion,
+  getDecoration,
 } from "./config.js";
 import { Fish } from "./fish.js";
 import { Tank } from "./tank.js";
 import { Ball } from "./ball.js";
 import { SpeechBubbles } from "./speech.js";
+import {
+  drawPlacedDecorations,
+  hitTestDecor,
+  clampDecorPoint,
+  newDecorUid,
+} from "./decorations.js";
 import { saveState } from "./storage.js";
 
 export class Game {
@@ -31,6 +39,7 @@ export class Game {
     this.feeding = false;
     this.chompCooldown = 0;
     this.hintTimer = 0;
+    this.hintSticky = false;
     this.hintText = "";
     this.saveAcc = 0;
     this.running = false;
@@ -54,6 +63,14 @@ export class Game {
     this.hoverX = 0;
     this.hoverY = 0;
     this.hoverSaid = false;
+    /** Chế độ sắp xếp trang trí */
+    this.decorateMode = false;
+    /** typeId đang chọn để đặt từ kho */
+    this.placeTypeId = null;
+    /** uid đồ đang chọn / kéo */
+    this.selectedDecorUid = null;
+    this.draggingDecor = false;
+    this.decorDirty = false;
   }
 
   start() {
@@ -98,16 +115,19 @@ export class Game {
 
   setHint(text, seconds = 2.2) {
     this.hintText = text;
-    this.hintTimer = seconds;
+    this.hintSticky = !Number.isFinite(seconds);
+    this.hintTimer = this.hintSticky ? 0 : seconds;
     const el = document.getElementById("hint");
     if (el) {
       el.textContent = text;
       el.classList.toggle("show", !!text);
+      el.classList.toggle("above-sand", !!text && this.decorateMode);
     }
   }
 
   feed() {
     if (this.playMode) this.exitPlayMode();
+    if (this.decorateMode) this.exitDecorateMode();
     if (this.feeding) return false;
 
     if ((this.state.coins ?? 0) < FEED_COST) {
@@ -162,7 +182,179 @@ export class Game {
     this.persist(true);
   }
 
+  /**
+   * Trừ xu khi mua đồ. Trả về false nếu không đủ.
+   * @param {number} amount
+   */
+  spendCoins(amount) {
+    const n = Math.max(0, Math.floor(Number(amount) || 0));
+    if ((this.state.coins ?? 0) < n) {
+      this.speech.sayRandom(DIALOGUE.noMoney, {
+        style: "exclaim",
+        category: "noMoney",
+        categoryCooldown: 2.5,
+        force: true,
+      });
+      this.setHint(`Cần ${n} xu`, 2.2);
+      this.onStateChange?.(this.state);
+      return false;
+    }
+    this.state.coins -= n;
+    this.persist(true);
+    return true;
+  }
+
+  /** Mua 1 món trang trí → cộng vào kho */
+  buyDecoration(typeId) {
+    const def = getDecoration(typeId);
+    if (!def) return false;
+    if (!this.spendCoins(def.price)) return false;
+    const inv = { ...(this.state.inventory || {}) };
+    inv[typeId] = (inv[typeId] || 0) + 1;
+    this.state.inventory = inv;
+    this.persist(true);
+    this.setHint(`Đã mua ${def.name}!`, 2);
+    return true;
+  }
+
+  inventoryCount(typeId) {
+    return Math.max(0, Math.floor(this.state.inventory?.[typeId] || 0));
+  }
+
+  enterDecorateMode(placeTypeId = null) {
+    if (this.playMode) this.exitPlayMode();
+    this.clearHover();
+    this.decorateMode = true;
+    this.placeTypeId = placeTypeId;
+    this.selectedDecorUid = null;
+    this.draggingDecor = false;
+    this.decorDirty = false;
+    this.setHint(
+      placeTypeId ? "Chạm lên cát để đặt" : "Chạm vào đồ trên cát",
+      Infinity
+    );
+  }
+
+  exitDecorateMode() {
+    if (this.draggingDecor && this.decorDirty) this.persist(true);
+    this.decorateMode = false;
+    this.placeTypeId = null;
+    this.selectedDecorUid = null;
+    this.draggingDecor = false;
+    this.decorDirty = false;
+    this.setHint("");
+  }
+
+  setPlaceType(typeId) {
+    if (!typeId || this.inventoryCount(typeId) <= 0) {
+      this.placeTypeId = null;
+      return false;
+    }
+    this.placeTypeId = typeId;
+    this.selectedDecorUid = null;
+    this.setHint("Chạm lên cát để đặt", Infinity);
+    return true;
+  }
+
+  /** Nhặt đồ đang chọn về kho */
+  pickUpSelectedDecor() {
+    if (!this.selectedDecorUid) return false;
+    return this.pickUpDecor(this.selectedDecorUid);
+  }
+
+  pickUpDecor(uid) {
+    if (!Array.isArray(this.state.placedDecor)) return false;
+    const idx = this.state.placedDecor.findIndex((d) => d.uid === uid);
+    if (idx < 0) return false;
+    const item = this.state.placedDecor[idx];
+    this.state.placedDecor = this.state.placedDecor.filter((d) => d.uid !== uid);
+    const inv = { ...(this.state.inventory || {}) };
+    inv[item.typeId] = (inv[item.typeId] || 0) + 1;
+    this.state.inventory = inv;
+    if (this.selectedDecorUid === uid) this.selectedDecorUid = null;
+    this.draggingDecor = false;
+    this.persist(true);
+    this.setHint("Đã nhặt về kho", 1.6);
+    return true;
+  }
+
+  placeDecorAt(x, y) {
+    const typeId = this.placeTypeId;
+    if (!typeId || this.inventoryCount(typeId) <= 0) return false;
+    if (!Array.isArray(this.state.placedDecor)) this.state.placedDecor = [];
+    if (this.state.placedDecor.length >= MAX_PLACED_DECOR) {
+      this.setHint(`Tối đa ${MAX_PLACED_DECOR} đồ trên bể`, 2.2);
+      return false;
+    }
+    const p = clampDecorPoint(x, y, this.bounds.w, this.bounds.h);
+    const inv = { ...(this.state.inventory || {}) };
+    inv[typeId] = (inv[typeId] || 0) - 1;
+    if (inv[typeId] <= 0) {
+      delete inv[typeId];
+      this.placeTypeId = null;
+    }
+    this.state.inventory = inv;
+    const item = {
+      uid: newDecorUid(),
+      typeId,
+      xNorm: p.xNorm,
+      yNorm: p.yNorm,
+    };
+    this.state.placedDecor = [...this.state.placedDecor, item];
+    this.selectedDecorUid = item.uid;
+    this.persist(true);
+    return true;
+  }
+
+  decorPointerDown(x, y) {
+    if (!this.decorateMode) return false;
+    const hit = hitTestDecor(
+      this.state.placedDecor,
+      x,
+      y,
+      this.bounds.w,
+      this.bounds.h
+    );
+    if (hit) {
+      this.selectedDecorUid = hit.uid;
+      this.draggingDecor = true;
+      this.decorDirty = false;
+      this.placeTypeId = null;
+      return true;
+    }
+    if (this.placeTypeId) {
+      this.placeDecorAt(x, y);
+      return true;
+    }
+    this.selectedDecorUid = null;
+    return true;
+  }
+
+  decorPointerMove(x, y) {
+    if (!this.decorateMode || !this.draggingDecor || !this.selectedDecorUid) {
+      return;
+    }
+    const list = this.state.placedDecor;
+    if (!Array.isArray(list)) return;
+    const item = list.find((d) => d.uid === this.selectedDecorUid);
+    if (!item) return;
+    const p = clampDecorPoint(x, y, this.bounds.w, this.bounds.h);
+    item.xNorm = p.xNorm;
+    item.yNorm = p.yNorm;
+    this.decorDirty = true;
+  }
+
+  decorPointerUp() {
+    if (!this.decorateMode) return;
+    if (this.draggingDecor && this.decorDirty) {
+      this.persist(true);
+    }
+    this.draggingDecor = false;
+    this.decorDirty = false;
+  }
+
   enterPlayMode() {
+    if (this.decorateMode) this.exitDecorateMode();
     this.playMode = true;
     this.fetchPhase = "aim";
     this.ball.spawnAt(this.bounds.cx, this.bounds.h * 0.72);
@@ -250,7 +442,7 @@ export class Game {
     this.fish.update(dt, this.bounds);
     this.speech.update(dt);
 
-    if (this.hintTimer > 0) {
+    if (!this.hintSticky && this.hintTimer > 0) {
       this.hintTimer -= dt;
       if (this.hintTimer <= 0) {
         const el = document.getElementById("hint");
@@ -272,7 +464,11 @@ export class Game {
    */
   updateHoverPlay(dt) {
     const canFollow =
-      this.hoverActive && !this.playMode && !this.feeding && !this.uiPaused;
+      this.hoverActive &&
+      !this.playMode &&
+      !this.decorateMode &&
+      !this.feeding &&
+      !this.uiPaused;
 
     if (!canFollow) {
       if (this.fish.mode === "follow") this.fish.clearTarget("wander");
@@ -316,7 +512,9 @@ export class Game {
    * Timer phiên (neglectSec) — không trừ theo lastPlayAt khi reload tab.
    */
   updateEmotion(dt) {
-    if (this.playMode || this.uiPaused || this.hoverActive) return;
+    if (this.playMode || this.decorateMode || this.uiPaused || this.hoverActive) {
+      return;
+    }
 
     this.neglectSec += dt;
 
@@ -565,6 +763,10 @@ export class Game {
     const { w, h } = this.bounds;
     ctx.clearRect(0, 0, w, h);
     this.tank.draw(ctx, w, h);
+
+    drawPlacedDecorations(ctx, this.state.placedDecor, w, h, t, {
+      selectedUid: this.decorateMode ? this.selectedDecorUid : null,
+    });
 
     for (const p of this.foodParticles) {
       if (p.eaten) continue;

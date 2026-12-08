@@ -1,7 +1,7 @@
 # My Fish — Kinh tế & Job
 
 > Cập nhật khi đổi giá xu, thưởng job, hoặc nội dung bài.  
-> Lần rà soát gần nhất: 2026-12-08 (cho ăn → no 100%)  
+> Lần rà soát gần nhất: 2026-12-08 (trang trí bể)  
 > Nguồn số: [`js/config.js`](../js/config.js), [`js/jobs.js`](../js/jobs.js)
 
 ## Xu
@@ -19,12 +19,26 @@
 | Job toán (`math`) | **+15** |
 | Job đố vui / đoán từ (`quiz`) | **+18** |
 | Job dịch Việt → Anh (`translate`) | **+20** |
+| Mua Rong biển | **-12** |
+| Mua Đá | **-15** |
+| Mua San hô | **-25** |
+| Mua Rương | **-40** |
+| Mua Lâu đài | **-60** |
 
 Hằng số:
 
 - `FEED_COST = 10`
 - `JOB_REWARDS = { math: 15, quiz: 18, translate: 20 }`
 - `DEFAULT_STATE.coins = 25`
+- `DECORATIONS[].price` — giá từng món trang trí
+- `MAX_PLACED_DECOR = 15`
+
+## Trang trí bể
+
+1. Nút **Trang trí** (header) → modal **Cửa hàng** / **Sắp đặt**
+2. **Mua** trừ xu (`Game.spendCoins` / `buyDecoration`) → cộng vào `state.inventory`
+3. **Sắp đặt**: chọn món trong kho → đặt / kéo trên canvas; **Nhặt lại** trả về kho
+4. Lưu `inventory` + `placedDecor` cùng save cá (`localStorage`)
 
 ## Cho ăn & hết tiền
 

@@ -2,47 +2,47 @@ export const SPECIES = [
   {
     id: "vang",
     name: "Cá vàng",
-    shape: "goldfish", // tròn, đuôi xòe quạt
-    body: 1.0,
-    tall: 1.25,
-    fin: 1.15,
-    eye: 1.15,
+    shape: "goldfish", // chibi tròn sọc cam vàng, mắt hạt đậu (Ảnh 1)
+    body: 1.06,
+    tall: 1.52,
+    fin: 1.0,
+    eye: 1.0,
   },
   {
     id: "he",
     name: "Cá hề",
-    shape: "clown", // oval + sọc trắng đậm
-    body: 1.05,
-    tall: 0.95,
-    fin: 0.95,
+    shape: "clown", // bầu thuôn, sọc trắng viền navy, mắt xa nhô trán (Ảnh 2)
+    body: 1.1,
+    tall: 1.38,
+    fin: 1.0,
     eye: 1.0,
   },
   {
     id: "betta",
     name: "Cá betta",
-    shape: "betta", // vây dài bay
-    body: 0.92,
-    tall: 0.88,
-    fin: 1.7,
-    eye: 0.95,
+    shape: "betta", // đầu vàng thân xanh sọc, vây lưng gai + vây cam dài (Ảnh 4)
+    body: 1.12,
+    tall: 1.32,
+    fin: 1.1,
+    eye: 1.0,
   },
   {
     id: "neon",
     name: "Cá neon",
-    shape: "neon", // thon dài + sọc neon
-    body: 1.15,
-    tall: 0.55,
-    fin: 0.65,
-    eye: 0.75,
+    shape: "neon", // xanh ngọc sọc sóng chấm cam, miệng cười chữ D (Ảnh 5)
+    body: 1.08,
+    tall: 1.4,
+    fin: 1.0,
+    eye: 1.0,
   },
   {
     id: "mun",
     name: "Cá mún",
-    shape: "blob", // ú nu, má phồng
-    body: 0.95,
-    tall: 1.35,
-    fin: 0.85,
-    eye: 1.35,
+    shape: "blob", // tròn bầu xanh ngọc–xanh dương có vảy, mắt anime, vây lime (Ảnh 3)
+    body: 1.04,
+    tall: 1.62,
+    fin: 1.0,
+    eye: 1.0,
   },
 ];
 
@@ -68,10 +68,65 @@ export const DEFAULT_STATE = {
   growth: 0.55, // 0.35..1.2 visual plump/size factor from feeding
   coins: 25,
   completedJobs: [],
+  /** { [typeId]: count } đồ trang trí trong kho */
+  inventory: {},
+  /** { uid, typeId, xNorm, yNorm } đồ đã đặt trên bể */
+  placedDecor: [],
   /** Timestamp lần chơi bóng gần nhất (Date.now) */
   lastPlayAt: 0,
   createdAt: 0,
 };
+
+/** Catalog trang trí bể (vẽ procedural trên canvas) */
+export const DECORATIONS = [
+  {
+    id: "seaweed",
+    name: "Rong biển",
+    price: 12,
+    kind: "seaweed",
+    scale: 0.85,
+    color: "#1c8f72",
+    hitR: 28,
+  },
+  {
+    id: "rock",
+    name: "Đá",
+    price: 15,
+    kind: "rock",
+    rw: 42,
+    rh: 22,
+    color: "#5c8794",
+    hitR: 36,
+  },
+  {
+    id: "coral",
+    name: "San hô",
+    price: 25,
+    kind: "coral",
+    scale: 1,
+    color: "#e87a9a",
+    hitR: 32,
+  },
+  {
+    id: "chest",
+    name: "Rương",
+    price: 40,
+    kind: "chest",
+    scale: 1,
+    hitR: 34,
+  },
+  {
+    id: "castle",
+    name: "Lâu đài",
+    price: 60,
+    kind: "castle",
+    scale: 1,
+    hitR: 48,
+  },
+];
+
+/** Số đồ trang trí tối đa trên bể */
+export const MAX_PLACED_DECOR = 15;
 
 /** Hunger drain per second while app open (~4x chậm hơn trước → cá no lâu hơn) */
 export const HUNGER_DRAIN = 0.08;
@@ -138,6 +193,11 @@ export const JOB_REWARDS = {
   quiz: 18,
   translate: 20,
 };
+
+/** @returns {typeof DECORATIONS[number] | undefined} */
+export function getDecoration(id) {
+  return DECORATIONS.find((d) => d.id === id);
+}
 
 /** Contextual fish dialogue (Vietnamese, manga bubbles) */
 export const DIALOGUE = {

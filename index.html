@@ -69,7 +69,10 @@
             <span id="emotion-label" class="emotion-label">Vui</span>
           </div>
         </div>
-        <button id="btn-customize" class="btn ghost" type="button">Vẻ ngoài</button>
+        <div class="header-actions">
+          <button id="btn-decorate" class="btn ghost" type="button">Trang trí</button>
+          <button id="btn-customize" class="btn ghost" type="button">Vẻ ngoài</button>
+        </div>
       </header>
 
       <div class="stage-wrap">
@@ -91,6 +94,15 @@
           Chơi bóng
         </button>
       </nav>
+
+      <div id="decor-toolbar" class="decor-toolbar hidden" aria-live="polite">
+        <p id="decor-status" class="decor-status">Chạm vào đồ trên cát</p>
+        <div id="decor-place-chips" class="decor-place-chips"></div>
+        <div class="decor-toolbar-actions">
+          <button id="btn-pickup-decor" class="btn ghost dark" type="button">Nhặt lại</button>
+          <button id="btn-done-decorate" class="btn primary" type="button">Xong</button>
+        </div>
+      </div>
     </section>
 
     <!-- Modal đổi skin -->
@@ -109,6 +121,35 @@
         <div class="customize-actions">
           <button id="btn-close-customize" class="btn primary" type="button">Xong</button>
           <button id="btn-new-fish" class="btn ghost dark danger" type="button">Cá mới…</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal trang trí bể -->
+    <div id="decor-modal" class="modal hidden" role="dialog" aria-labelledby="decor-title">
+      <div class="modal-card work-card decor-card">
+        <div class="work-header">
+          <h2 id="decor-title">Trang trí bể</h2>
+          <button id="btn-close-decor" class="btn ghost dark" type="button">Đóng</button>
+        </div>
+        <div class="decor-tabs" role="tablist">
+          <button id="decor-tab-shop" class="decor-tab active" type="button" role="tab" aria-selected="true">Cửa hàng</button>
+          <button id="decor-tab-arrange" class="decor-tab" type="button" role="tab" aria-selected="false">Sắp đặt</button>
+        </div>
+
+        <div id="decor-shop-view">
+          <p id="decor-shop-blurb" class="work-sub">Mua đồ cho bể cá</p>
+          <p id="decor-coins-line" class="decor-coins-line">Bạn có 0 xu</p>
+          <button id="btn-decor-earn" class="btn ghost dark decor-earn" type="button">Đi làm để có thêm xu</button>
+          <div id="decor-shop-list" class="job-list"></div>
+        </div>
+
+        <div id="decor-arrange-view" class="hidden">
+          <p id="decor-arrange-blurb" class="work-sub">Chọn món rồi đặt lên cát.</p>
+          <div id="decor-inventory-list" class="job-list"></div>
+          <div class="decor-arrange-actions">
+            <button id="btn-enter-arrange" class="btn primary" type="button">Vào sắp đặt trên bể</button>
+          </div>
         </div>
       </div>
     </div>

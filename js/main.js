@@ -1,4 +1,4 @@
-import { SPECIES, COLORS, DEFAULT_STATE } from "./config.js";
+import { SPECIES, COLORS, DEFAULT_STATE, DECORATIONS, getDecoration } from "./config.js";
 import { loadState, saveState, clearState } from "./storage.js";
 import { Game } from "./game.js";
 import {
@@ -9,6 +9,7 @@ import {
   setJobPool,
 } from "./jobs.js";
 import { ensureJobsLoaded, getJobPool } from "./jobs-remote.js";
+import { paintDecorationThumb } from "./decorations.js";
 import {
   buildSpeciesPicks,
   buildColorPicks,
@@ -79,6 +80,8 @@ function initSetup() {
         name,
         species: draft.species,
         color: draft.color,
+        inventory: {},
+        placedDecor: [],
         createdAt: Date.now(),
         lastPlayAt: Date.now(),
       };
@@ -112,16 +115,25 @@ function startPlay(state) {
   wirePlayControls(state);
 }
 
+function resetPlayBallButton() {
+  const btnPlay = document.getElementById("btn-play-ball");
+  if (!btnPlay) return;
+  btnPlay.classList.remove("active");
+  btnPlay.innerHTML = `<span class="action-emoji" aria-hidden="true">🎾</span> Chơi bóng`;
+}
+
 function wirePlayControls(state) {
   const btnFeed = document.getElementById("btn-feed");
   const btnPlay = document.getElementById("btn-play-ball");
   const btnWork = document.getElementById("btn-work");
+  const btnDecor = document.getElementById("btn-decorate");
   const btnCustom = document.getElementById("btn-customize");
   const btnClose = document.getElementById("btn-close-customize");
   const btnNewFish = document.getElementById("btn-new-fish");
 
   btnFeed.onclick = () => {
     if (!game || btnFeed.disabled) return;
+    exitArrangeMode();
     game.feed();
     metersFromGame(game.state);
   };
@@ -129,10 +141,11 @@ function wirePlayControls(state) {
     if (!game) return;
     if (game.playMode) {
       game.exitPlayMode();
-      btnPlay.classList.remove("active");
-      btnPlay.innerHTML = `<span class="action-emoji" aria-hidden="true">🎾</span> Chơi bóng`;
+      resetPlayBallButton();
     } else {
       closeWorkModal();
+      closeDecorModal();
+      exitArrangeMode();
       game.enterPlayMode();
       btnPlay.classList.add("active");
       btnPlay.innerHTML = `<span class="action-emoji" aria-hidden="true">✕</span> Dừng chơi`;
@@ -142,13 +155,29 @@ function wirePlayControls(state) {
   btnWork.onclick = () => {
     if (game?.playMode) {
       game.exitPlayMode();
-      btnPlay.classList.remove("active");
-      btnPlay.innerHTML = `<span class="action-emoji" aria-hidden="true">🎾</span> Chơi bóng`;
+      resetPlayBallButton();
     }
+    exitArrangeMode();
+    closeDecorModal();
     openWorkBoard(state);
   };
 
-  btnCustom.onclick = () => openCustomize(state);
+  btnDecor.onclick = () => {
+    if (game?.playMode) {
+      game.exitPlayMode();
+      resetPlayBallButton();
+    }
+    exitArrangeMode();
+    closeCustomize();
+    closeWorkModal();
+    openDecorModal(state);
+  };
+
+  btnCustom.onclick = () => {
+    exitArrangeMode();
+    closeDecorModal();
+    openCustomize(state);
+  };
   btnClose.onclick = () => closeCustomize();
   btnNewFish.onclick = () => confirmNewFish();
 
@@ -158,6 +187,13 @@ function wirePlayControls(state) {
     const onDown = (e) => {
       if (!game) return;
       const p = game.canvasPointFromEvent(e);
+      if (game.decorateMode) {
+        e.preventDefault();
+        game.decorPointerDown(p.x, p.y);
+        refreshDecorToolbar(game.state);
+        metersFromGame(game.state);
+        return;
+      }
       if (game.playMode) {
         e.preventDefault();
         game.pointerDown(p.x, p.y);
@@ -169,6 +205,13 @@ function wirePlayControls(state) {
     const onCanvasMove = (e) => {
       if (!game) return;
       const p = game.canvasPointFromEvent(e);
+      if (game.decorateMode) {
+        if (game.draggingDecor) {
+          e.preventDefault();
+          game.decorPointerMove(p.x, p.y);
+        }
+        return;
+      }
       if (game.playMode) {
         if (game.ball.held) {
           e.preventDefault();
@@ -179,13 +222,26 @@ function wirePlayControls(state) {
       game.setHover(p.x, p.y, true);
     };
     const onWindowMove = (e) => {
-      if (!game?.playMode || !game.ball.held) return;
+      if (!game) return;
+      if (game.decorateMode && game.draggingDecor) {
+        e.preventDefault();
+        const p = game.canvasPointFromEvent(e);
+        game.decorPointerMove(p.x, p.y);
+        return;
+      }
+      if (!game.playMode || !game.ball.held) return;
       e.preventDefault();
       const p = game.canvasPointFromEvent(e);
       game.pointerMove(p.x, p.y);
     };
     const onUp = (e) => {
       if (!game) return;
+      if (game.decorateMode) {
+        e.preventDefault();
+        game.decorPointerUp();
+        refreshDecorToolbar(game.state);
+        return;
+      }
       if (game.playMode) {
         e.preventDefault();
         game.pointerUp();
@@ -196,7 +252,10 @@ function wirePlayControls(state) {
         game.clearHover();
       }
     };
-    const onLeave = () => game?.clearHover();
+    const onLeave = () => {
+      if (game?.decorateMode) return;
+      game?.clearHover();
+    };
 
     canvas.addEventListener("pointerdown", onDown);
     canvas.addEventListener("pointermove", onCanvasMove);
@@ -219,6 +278,33 @@ function wirePlayControls(state) {
     document.getElementById("job-type-input").addEventListener("keydown", (e) => {
       if (e.key === "Enter" && game) submitJobAnswer(game.state);
     });
+
+    document.getElementById("btn-close-decor").onclick = () => closeDecorModal();
+    document.getElementById("decor-tab-shop").onclick = () => showDecorShop(game?.state);
+    document.getElementById("decor-tab-arrange").onclick = () =>
+      showDecorArrange(game?.state);
+    document.getElementById("btn-enter-arrange").onclick = () => {
+      if (!game) return;
+      const typeId = game.placeTypeId;
+      closeDecorModal();
+      enterArrangeMode(game.state, typeId);
+    };
+    document.getElementById("btn-done-decorate").onclick = () => exitArrangeMode();
+    document.getElementById("btn-pickup-decor").onclick = () => {
+      if (!game) return;
+      if (game.pickUpSelectedDecor()) {
+        refreshDecorToolbar(game.state);
+        metersFromGame(game.state);
+      } else {
+        game.setHint("Chạm vào đồ trên cát", Infinity);
+        refreshDecorToolbar(game.state);
+      }
+    };
+    document.getElementById("btn-decor-earn").onclick = () => {
+      if (!game) return;
+      closeDecorModal();
+      openWorkBoard(game.state);
+    };
   }
 }
 
@@ -271,6 +357,8 @@ function confirmNewFish() {
   clearState();
   closeCustomize();
   closeWorkModal();
+  closeDecorModal();
+  exitArrangeMode();
   if (game) {
     game.stop();
     game = null;
@@ -280,13 +368,243 @@ function confirmNewFish() {
   draft.species = SPECIES[0].id;
   draft.color = COLORS[0];
 
-  const btnPlay = document.getElementById("btn-play-ball");
-  if (btnPlay) {
-    btnPlay.classList.remove("active");
-    btnPlay.innerHTML = `<span class="action-emoji" aria-hidden="true">🎾</span> Chơi bóng`;
+  resetPlayBallButton();
+  initSetup();
+}
+
+function openDecorModal(state) {
+  document.getElementById("decor-modal").classList.remove("hidden");
+  setUiPaused(true);
+  showDecorShop(state);
+}
+
+function closeDecorModal() {
+  document.getElementById("decor-modal").classList.add("hidden");
+  if (!game?.decorateMode) setUiPaused(false);
+}
+
+function setDecorTab(which) {
+  const shopTab = document.getElementById("decor-tab-shop");
+  const arrangeTab = document.getElementById("decor-tab-arrange");
+  const shopView = document.getElementById("decor-shop-view");
+  const arrangeView = document.getElementById("decor-arrange-view");
+  const shop = which === "shop";
+  shopTab.classList.toggle("active", shop);
+  arrangeTab.classList.toggle("active", !shop);
+  shopTab.setAttribute("aria-selected", shop ? "true" : "false");
+  arrangeTab.setAttribute("aria-selected", shop ? "false" : "true");
+  shopView.classList.toggle("hidden", !shop);
+  arrangeView.classList.toggle("hidden", shop);
+}
+
+function showDecorShop(state) {
+  if (!state) return;
+  setDecorTab("shop");
+  renderDecorShop(state);
+}
+
+function showDecorArrange(state, highlightId = null) {
+  if (!state) return;
+  setDecorTab("arrange");
+  renderDecorInventory(state, highlightId);
+}
+
+function decorCoinsLine(state) {
+  const el = document.getElementById("decor-coins-line");
+  if (el) el.textContent = `Bạn có ${Math.max(0, Math.floor(state.coins ?? 0))} xu`;
+}
+
+function appendDecorThumb(parent, typeId) {
+  const canvas = document.createElement("canvas");
+  canvas.className = "decor-thumb";
+  canvas.width = 64;
+  canvas.height = 48;
+  canvas.setAttribute("aria-hidden", "true");
+  parent.appendChild(canvas);
+  paintDecorationThumb(canvas, typeId);
+}
+
+function renderDecorShop(state) {
+  decorCoinsLine(state);
+  const list = document.getElementById("decor-shop-list");
+  list.innerHTML = "";
+  const coins = state.coins ?? 0;
+
+  for (const def of DECORATIONS) {
+    const owned = Math.max(0, Math.floor(state.inventory?.[def.id] || 0));
+    const broke = coins < def.price;
+    const item = document.createElement("article");
+    item.className = "job-item decor-row";
+    appendDecorThumb(item, def.id);
+
+    const main = document.createElement("div");
+    main.className = "job-item-main";
+    const title = document.createElement("h3");
+    title.className = "job-item-title";
+    title.textContent = def.name;
+    const meta = document.createElement("p");
+    meta.className = "job-item-meta";
+    meta.textContent = `${def.price} xu`;
+    main.append(title, meta);
+    if (owned > 0) {
+      const ownedEl = document.createElement("p");
+      ownedEl.className = "decor-item-owned";
+      ownedEl.textContent = `Trong kho: ${owned}`;
+      main.append(ownedEl);
+    }
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = broke ? "Thiếu xu" : "Mua";
+    btn.disabled = broke;
+    btn.title = broke ? `Cần ${def.price} xu` : `Mua ${def.name}`;
+    btn.addEventListener("click", () => {
+      if (!game || btn.disabled) return;
+      if (game.buyDecoration(def.id)) {
+        metersFromGame(game.state);
+        showDecorArrange(game.state, def.id);
+      }
+    });
+
+    item.append(main, btn);
+    list.appendChild(item);
+  }
+}
+
+function renderDecorInventory(state, highlightId = null) {
+  const list = document.getElementById("decor-inventory-list");
+  const blurb = document.getElementById("decor-arrange-blurb");
+  list.innerHTML = "";
+  const inventory = state.inventory || {};
+  const entries = DECORATIONS.filter((d) => (inventory[d.id] || 0) > 0);
+  const placed = Array.isArray(state.placedDecor) ? state.placedDecor.length : 0;
+
+  if (blurb) {
+    if (entries.length === 0 && placed > 0) {
+      blurb.textContent = "Đồ đang nằm trên cát. Vào bể để kéo hoặc nhặt.";
+    } else if (entries.length === 0) {
+      blurb.textContent = "Chưa có đồ. Mua ở Cửa hàng trước nhé.";
+    } else {
+      blurb.textContent = "Chọn món rồi đặt lên cát.";
+    }
   }
 
-  initSetup();
+  if (entries.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "work-sub";
+    empty.textContent =
+      placed > 0
+        ? "Kho đang trống. Đồ của bạn đang ở trên cát."
+        : "Kho trống. Mua đồ ở Cửa hàng trước nhé.";
+    list.appendChild(empty);
+    return;
+  }
+
+  for (const def of entries) {
+    const count = inventory[def.id] || 0;
+    const item = document.createElement("article");
+    item.className =
+      "job-item decor-row" + (highlightId === def.id ? " decor-just-bought" : "");
+    appendDecorThumb(item, def.id);
+
+    const main = document.createElement("div");
+    main.className = "job-item-main";
+    const title = document.createElement("h3");
+    title.className = "job-item-title";
+    title.textContent = def.name;
+    const meta = document.createElement("p");
+    meta.className = "job-item-meta";
+    meta.textContent = `Còn ${count} trong kho`;
+    main.append(title, meta);
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = "Chọn đặt";
+    btn.addEventListener("click", () => {
+      if (!game) return;
+      game.setPlaceType(def.id);
+      closeDecorModal();
+      enterArrangeMode(game.state, def.id);
+    });
+
+    item.append(main, btn);
+    list.appendChild(item);
+    if (highlightId === def.id) {
+      item.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
+function syncTankSize() {
+  if (!game) return;
+  game.resize();
+  requestAnimationFrame(() => game?.resize());
+}
+
+function enterArrangeMode(state, placeTypeId = null) {
+  if (!game) return;
+  document.getElementById("decor-toolbar").classList.remove("hidden");
+  document.querySelector("#play .actions")?.classList.add("hidden");
+  game.enterDecorateMode(placeTypeId);
+  refreshDecorToolbar(state);
+  syncTankSize();
+}
+
+function exitArrangeMode() {
+  const bar = document.getElementById("decor-toolbar");
+  if (bar) bar.classList.add("hidden");
+  document.querySelector("#play .actions")?.classList.remove("hidden");
+  if (game?.decorateMode) game.exitDecorateMode();
+  syncTankSize();
+}
+
+function refreshDecorToolbar(state) {
+  const chips = document.getElementById("decor-place-chips");
+  const status = document.getElementById("decor-status");
+  if (!chips || !game) return;
+  chips.innerHTML = "";
+  const inventory = state.inventory || {};
+  const activeId = game.placeTypeId;
+
+  for (const def of DECORATIONS) {
+    const count = Math.max(0, Math.floor(inventory[def.id] || 0));
+    if (count <= 0) continue;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "decor-chip" + (activeId === def.id ? " active" : "");
+    btn.textContent = `${def.name} ×${count}`;
+    btn.addEventListener("click", () => {
+      game.setPlaceType(def.id);
+      refreshDecorToolbar(game.state);
+    });
+    chips.appendChild(btn);
+  }
+
+  const selected = (state.placedDecor || []).find((d) => d.uid === game.selectedDecorUid);
+  const selectedName = selected ? getDecoration(selected.typeId)?.name : "";
+  let statusText = "Chạm vào đồ trên cát";
+  if (selectedName) statusText = `Đang chọn: ${selectedName}`;
+  else if (activeId) {
+    const placing = getDecoration(activeId)?.name;
+    statusText = placing ? `Chạm lên cát để đặt ${placing}` : "Chạm lên cát để đặt";
+  } else if (!chips.childElementCount) {
+    statusText = "Chạm vào đồ trên cát";
+  }
+
+  if (status) status.textContent = statusText;
+  if (game.decorateMode) game.setHint(statusText, Infinity);
+
+  if (!chips.childElementCount) {
+    const hint = document.createElement("span");
+    hint.className = "work-sub";
+    hint.textContent = selectedName ? "Kéo để dời chỗ" : "Kéo đồ trên cát";
+    chips.appendChild(hint);
+  }
+
+  const pickup = document.getElementById("btn-pickup-decor");
+  if (pickup) pickup.disabled = !game.selectedDecorUid;
 }
 
 function openWorkBoard(state) {
@@ -455,9 +773,13 @@ async function boot() {
   }
   const existing = loadState();
   if (existing) {
-    // Migrate older saves without coins
+    // Migrate older saves without coins / decor
     if (typeof existing.coins !== "number") existing.coins = DEFAULT_STATE.coins;
     if (!Array.isArray(existing.completedJobs)) existing.completedJobs = [];
+    if (!existing.inventory || typeof existing.inventory !== "object") {
+      existing.inventory = {};
+    }
+    if (!Array.isArray(existing.placedDecor)) existing.placedDecor = [];
     startPlay(existing);
   } else {
     initSetup();
