@@ -36,6 +36,7 @@ Fish-app/
 ├── docs/               # Tài liệu tra cứu
 └── js/
     ├── main.js         # Boot, wiring UI, job board
+    ├── audio.js        # Nhạc nền + tiếng (Web Audio, không file)
     ├── config.js       # SPECIES, COLORS, economy, DIALOGUE
     ├── storage.js      # load/save state
     ├── game.js         # Loop, feed, fetch, hunger/mood tick

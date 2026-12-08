@@ -27,12 +27,15 @@ export class Fish {
     this.wanderTx = null;
     this.wanderTy = null;
     this.wanderRetarget = 0;
+    /** 1 = lớn bằng bố mẹ; cá con nhỏ hơn */
+    this.scaleMul = 1;
   }
 
   /** Shared body size for hit-tests / drawing. */
   bodySize() {
     const sp = this.species;
-    const scale = 0.55 + this.plump * 0.55;
+    const mul = this.scaleMul ?? 1;
+    const scale = (0.55 + this.plump * 0.55) * mul;
     const hungerH = 0.85 + (this.state.hunger / 100) * 0.3;
     const tall = sp.tall ?? 1;
     return {

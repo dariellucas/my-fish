@@ -2,6 +2,7 @@ export const SPECIES = [
   {
     id: "vang",
     name: "Cá vàng",
+    price: 30,
     shape: "goldfish", // chibi tròn sọc cam vàng, mắt hạt đậu (Ảnh 1)
     body: 1.06,
     tall: 1.52,
@@ -11,6 +12,7 @@ export const SPECIES = [
   {
     id: "he",
     name: "Cá hề",
+    price: 40,
     shape: "clown", // bầu thuôn, sọc trắng viền navy, mắt xa nhô trán (Ảnh 2)
     body: 1.1,
     tall: 1.38,
@@ -20,6 +22,7 @@ export const SPECIES = [
   {
     id: "betta",
     name: "Cá betta",
+    price: 55,
     shape: "betta", // đầu vàng thân xanh sọc, vây lưng gai + vây cam dài (Ảnh 4)
     body: 1.12,
     tall: 1.32,
@@ -29,6 +32,7 @@ export const SPECIES = [
   {
     id: "neon",
     name: "Cá neon",
+    price: 45,
     shape: "neon", // xanh ngọc sọc sóng chấm cam, miệng cười chữ D (Ảnh 5)
     body: 1.08,
     tall: 1.4,
@@ -38,6 +42,7 @@ export const SPECIES = [
   {
     id: "mun",
     name: "Cá mún",
+    price: 35,
     shape: "blob", // tròn bầu xanh ngọc–xanh dương có vảy, mắt anime, vây lime (Ảnh 3)
     body: 1.04,
     tall: 1.62,
@@ -75,7 +80,40 @@ export const DEFAULT_STATE = {
   /** Timestamp lần chơi bóng gần nhất (Date.now) */
   lastPlayAt: 0,
   createdAt: 0,
+  /** Cá mua thêm và cá con: { id, name, species, color, size? } */
+  companions: [],
+  /** { [speciesId]: timestamp lần đẻ gần nhất } */
+  breedAt: {},
 };
+
+/** Số cá tối đa trong bể, kể cả cá tạo lúc đầu và cá con */
+export const MAX_FISH = 11;
+
+/** Hai cá trưởng thành cùng loài ở cạnh nhau bao lâu thì đẻ */
+export const BREED_DELAY_SEC = 20;
+/** Nghỉ giữa hai lần đẻ của cùng một loài */
+export const BREED_COOLDOWN_SEC = 180;
+/** Số cá con mỗi lần đẻ, cắt theo chỗ trống trong bể */
+export const BROOD_SIZE = 3;
+/** Tỉ lệ kích thước lúc mới đẻ so với bố mẹ */
+export const BABY_START_SIZE = 0.2;
+/** Đủ tỉ lệ này thì tự bơi, không còn bám bố mẹ */
+export const BABY_FREE_SIZE = 0.5;
+/**
+ * Tỉ lệ lớn thêm mỗi giây khi game đang mở.
+ * 0.2 → 0.5 khoảng 90 giây, tới 1.0 khoảng 4 phút.
+ */
+export const BABY_GROW_PER_SEC = 0.0034;
+
+/** @returns {typeof SPECIES[number] | undefined} */
+export function getSpecies(id) {
+  return SPECIES.find((s) => s.id === id);
+}
+
+/** Giá xu để mua thêm một con theo chủng loại */
+export function fishPrice(speciesId) {
+  return getSpecies(speciesId)?.price ?? 40;
+}
 
 /** Catalog trang trí bể (vẽ procedural trên canvas) */
 export const DECORATIONS = [
@@ -216,4 +254,8 @@ export const DIALOGUE = {
     "Mua đồ ăn cần xu đó...",
     "Làm job rồi cho mình ăn nhé!",
   ],
+  newFriend: ["Có bạn mới!", "Chào bạn~", "Đông vui quá!", "Bơi cùng nhau!"],
+  tankFull: ["Bể đông rồi!", "Hết chỗ mất rồi~"],
+  babies: ["Có cá con kìa!", "Đẻ rồi nè!", "Bé xíu quá!", "Đàn con đây rồi!"],
+  babyFree: ["Tự bơi được rồi!", "Lớn rồi nha!", "Con đi chơi đây!"],
 };

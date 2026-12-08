@@ -72,6 +72,30 @@ html, body {
   gap: 14px;
 }
 
+.setup-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.setup-top .brand {
+  flex: 1;
+}
+
+.btn.icon-btn {
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  font-size: 1.2rem;
+  line-height: 1;
+  flex: none;
+}
+
+.btn.ghost.dark.icon-btn {
+  padding: 0;
+}
+
 .brand {
   margin: 0;
   text-align: center;
@@ -159,7 +183,8 @@ html, body {
 }
 
 #preview-canvas,
-#skin-preview-canvas {
+#skin-preview-canvas,
+#fish-shop-preview {
   width: 100%;
   height: auto;
   border-radius: 18px;
@@ -167,7 +192,8 @@ html, body {
   display: block;
 }
 
-#skin-preview-canvas {
+#skin-preview-canvas,
+#fish-shop-preview {
   margin: 4px 0 2px;
 }
 
@@ -210,6 +236,17 @@ html, body {
   font-weight: 800;
   color: white;
   line-height: 1.1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+}
+
+.fish-count {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: rgba(232, 247, 255, 0.92);
+  white-space: nowrap;
 }
 
 .meters {
@@ -358,8 +395,13 @@ html, body {
   grid-template-columns: 1fr 1fr 1fr;
 }
 
-@media (max-width: 520px) {
-  .actions.actions-3 {
+.actions.actions-4 {
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+}
+
+@media (max-width: 720px) {
+  .actions.actions-3,
+  .actions.actions-4 {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -768,6 +810,57 @@ html, body {
 
 .decor-toolbar-actions .btn.primary {
   margin-top: 0;
+}
+
+.fish-shop-card {
+  gap: 10px;
+}
+
+.fish-shop-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  touch-action: pan-y;
+  padding-right: 2px;
+}
+
+.fish-shop-body .job-list {
+  max-height: none;
+  overflow: visible;
+}
+
+.fish-shop-body .btn.primary,
+.fish-shop-footer .btn.primary {
+  margin-top: 0;
+}
+
+.fish-shop-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+
+.fish-roster-title {
+  margin: 2px 0 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #355868;
+}
+
+.job-item.fish-roster-row {
+  grid-template-columns: auto 1fr;
+}
+
+.fish-color-dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid white;
+  box-shadow: 0 0 0 2px #c9dde8;
 }
 
 @media (orientation: landscape) and (max-height: 520px) {

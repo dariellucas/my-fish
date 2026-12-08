@@ -1,4 +1,4 @@
-import { SPECIES, COLORS, DEFAULT_STATE, DECORATIONS, getDecoration } from "./config.js";
+import { SPECIES, COLORS, DEFAULT_STATE, DECORATIONS, getDecoration, MAX_FISH, getSpecies, fishPrice } from "./config.js";
 import { loadState, saveState, clearState } from "./storage.js";
 import { Game } from "./game.js";
 import {
@@ -10,6 +10,7 @@ import {
 } from "./jobs.js";
 import { ensureJobsLoaded, getJobPool } from "./jobs-remote.js";
 import { paintDecorationThumb } from "./decorations.js";
+import { bindSoundButtons, playSfx } from "./audio.js";
 import {
   buildSpeciesPicks,
   buildColorPicks,
@@ -25,9 +26,15 @@ const draft = {
   color: COLORS[0],
 };
 
+const shopDraft = {
+  species: SPECIES[1]?.id || SPECIES[0].id,
+  color: COLORS[2] || COLORS[0],
+};
+
 let game = null;
 let stopPreview = null;
 let stopSkinPreview = null;
+let stopFishShopPreview = null;
 let activeJob = null;
 let selectedChoice = null;
 let playWired = false;
@@ -35,6 +42,7 @@ let setupWired = false;
 
 function metersFromGame(state) {
   refreshMeters(state, { feeding: !!game?.feeding });
+  syncIdentity(state);
 }
 
 function setUiPaused(paused) {
@@ -82,6 +90,8 @@ function initSetup() {
         color: draft.color,
         inventory: {},
         placedDecor: [],
+        companions: [],
+        breedAt: {},
         createdAt: Date.now(),
         lastPlayAt: Date.now(),
       };
@@ -95,9 +105,29 @@ function initSetup() {
   }
 }
 
+function fishCount(state) {
+  return 1 + (Array.isArray(state?.companions) ? state.companions.length : 0);
+}
+
+function syncIdentity(state) {
+  const el = document.getElementById("fish-name-label");
+  if (!el || !state) return;
+  const count = fishCount(state);
+  const key = `${state.name || ""}|${count}`;
+  if (el.dataset.countKey === key) return;
+  el.dataset.countKey = key;
+  el.replaceChildren(document.createTextNode(state.name || ""));
+  if (count > 1) {
+    const extra = document.createElement("span");
+    extra.className = "fish-count";
+    extra.textContent = `${count} cá`;
+    el.append(extra);
+  }
+}
+
 function startPlay(state) {
   showScreen("play");
-  document.getElementById("fish-name-label").textContent = state.name;
+  syncIdentity(state);
   syncFeedLabel();
   refreshMeters(state, { feeding: false });
 
@@ -128,6 +158,7 @@ function wirePlayControls(state) {
   const btnWork = document.getElementById("btn-work");
   const btnDecor = document.getElementById("btn-decorate");
   const btnCustom = document.getElementById("btn-customize");
+  const btnBuy = document.getElementById("btn-buy-fish");
   const btnClose = document.getElementById("btn-close-customize");
   const btnNewFish = document.getElementById("btn-new-fish");
 
@@ -145,6 +176,7 @@ function wirePlayControls(state) {
     } else {
       closeWorkModal();
       closeDecorModal();
+      closeFishShop();
       exitArrangeMode();
       game.enterPlayMode();
       btnPlay.classList.add("active");
@@ -159,6 +191,7 @@ function wirePlayControls(state) {
     }
     exitArrangeMode();
     closeDecorModal();
+    closeFishShop();
     openWorkBoard(state);
   };
 
@@ -170,13 +203,19 @@ function wirePlayControls(state) {
     exitArrangeMode();
     closeCustomize();
     closeWorkModal();
+    closeFishShop();
     openDecorModal(state);
   };
 
   btnCustom.onclick = () => {
     exitArrangeMode();
     closeDecorModal();
+    closeFishShop();
     openCustomize(state);
+  };
+  btnBuy.onclick = () => {
+    if (!game) return;
+    openFishShop(game.state);
   };
   btnClose.onclick = () => closeCustomize();
   btnNewFish.onclick = () => confirmNewFish();
@@ -305,6 +344,16 @@ function wirePlayControls(state) {
       closeDecorModal();
       openWorkBoard(game.state);
     };
+    document.getElementById("btn-close-fish-shop").onclick = () => closeFishShop();
+    document.getElementById("btn-fish-shop-earn").onclick = () => {
+      if (!game) return;
+      closeFishShop();
+      openWorkBoard(game.state);
+    };
+    document.getElementById("btn-buy-fish-confirm").onclick = () => confirmBuyFish();
+    document.getElementById("fish-shop-name").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") confirmBuyFish();
+    });
   }
 }
 
@@ -350,7 +399,7 @@ function openCustomize(state) {
 
 function confirmNewFish() {
   const ok = window.confirm(
-    "Tạo cá mới? Cá hiện tại và xu / job đã làm sẽ bị xóa."
+    "Tạo cá mới? Cá đang nuôi, xu và job đã làm sẽ bị xóa."
   );
   if (!ok) return;
 
@@ -358,6 +407,7 @@ function confirmNewFish() {
   closeCustomize();
   closeWorkModal();
   closeDecorModal();
+  closeFishShop();
   exitArrangeMode();
   if (game) {
     game.stop();
@@ -607,6 +657,150 @@ function refreshDecorToolbar(state) {
   if (pickup) pickup.disabled = !game.selectedDecorUid;
 }
 
+function openFishShop(state) {
+  if (!state) return;
+  if (game?.playMode) {
+    game.exitPlayMode();
+    resetPlayBallButton();
+  }
+  exitArrangeMode();
+  closeCustomize();
+  closeDecorModal();
+  closeWorkModal();
+  document.getElementById("fish-shop-modal").classList.remove("hidden");
+  setUiPaused(true);
+
+  const input = document.getElementById("fish-shop-name");
+  input.value = "";
+  input.placeholder = "Ví dụ: Nemo";
+  if (stopFishShopPreview) stopFishShopPreview();
+  stopFishShopPreview = startPreviewLoop("fish-shop-preview", () => ({
+    species: shopDraft.species,
+    color: shopDraft.color,
+    growth: Math.min(0.85, state.growth ?? 0.7),
+    hunger: 88,
+    mood: 82,
+  }));
+  renderFishShop(state);
+}
+
+function closeFishShop() {
+  document.getElementById("fish-shop-modal")?.classList.add("hidden");
+  if (stopFishShopPreview) {
+    stopFishShopPreview();
+    stopFishShopPreview = null;
+  }
+  if (!game?.decorateMode) setUiPaused(false);
+}
+
+function renderFishShop(state) {
+  if (!state) return;
+  const coins = Math.max(0, Math.floor(state.coins ?? 0));
+  const count = fishCount(state);
+  const full = count >= MAX_FISH;
+  const price = fishPrice(shopDraft.species);
+  const spec = getSpecies(shopDraft.species);
+  const coinsEl = document.getElementById("fish-shop-coins");
+  if (coinsEl) coinsEl.textContent = `Bạn có ${coins} xu`;
+  const blurb = document.getElementById("fish-shop-blurb");
+  if (blurb) {
+    blurb.textContent = full
+      ? `Bể đã đầy (${count}/${MAX_FISH} cá).`
+      : `Đang nuôi ${count}/${MAX_FISH} cá. Cho ăn một lần là no cả bể.`;
+  }
+  const priceEl = document.getElementById("fish-shop-price");
+  if (priceEl) priceEl.textContent = `${spec?.name || "Cá"} · ${price} xu`;
+
+  const btn = document.getElementById("btn-buy-fish-confirm");
+  const broke = coins < price;
+  btn.disabled = full || broke;
+  if (full) btn.textContent = "Bể đã đầy";
+  else if (broke) btn.textContent = "Thiếu xu";
+  else btn.textContent = `Mua · ${price} xu`;
+
+  const speciesBox = document.getElementById("fish-shop-species");
+  speciesBox.innerHTML = "";
+  for (const s of SPECIES) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip" + (s.id === shopDraft.species ? " active" : "");
+    chip.textContent = `${s.name} · ${s.price}`;
+    chip.addEventListener("click", () => {
+      shopDraft.species = s.id;
+      renderFishShop(game?.state || state);
+    });
+    speciesBox.appendChild(chip);
+  }
+
+  buildColorPicks(document.getElementById("fish-shop-colors"), shopDraft.color, (c) => {
+    shopDraft.color = c;
+    renderFishShop(game?.state || state);
+  });
+  renderFishRoster(state);
+}
+
+function rosterMeta(row, spec) {
+  const kind = spec?.name || "Cá";
+  if (row.primary) return `${kind} · bạn đầu tiên`;
+  if (typeof row.size === "number" && row.size < 1) {
+    return `${kind} · đang lớn ${Math.round(row.size * 100)}%`;
+  }
+  return kind;
+}
+
+function renderFishRoster(state) {
+  const list = document.getElementById("fish-roster");
+  list.innerHTML = "";
+  const rows = [
+    { name: state.name, species: state.species, color: state.color, primary: true },
+    ...(state.companions || []),
+  ];
+  for (const row of rows) {
+    const spec = getSpecies(row.species);
+    const item = document.createElement("article");
+    item.className = "job-item fish-roster-row";
+    const dot = document.createElement("span");
+    dot.className = "fish-color-dot";
+    dot.style.background = row.color;
+    dot.setAttribute("aria-hidden", "true");
+    const main = document.createElement("div");
+    main.className = "job-item-main";
+    const title = document.createElement("h3");
+    title.className = "job-item-title";
+    title.textContent = row.name;
+    const meta = document.createElement("p");
+    meta.className = "job-item-meta";
+    meta.textContent = rosterMeta(row, spec);
+    main.append(title, meta);
+    item.append(dot, main);
+    list.appendChild(item);
+  }
+}
+
+function confirmBuyFish() {
+  if (!game) return;
+  const input = document.getElementById("fish-shop-name");
+  const name = input.value.trim();
+  if (!name) {
+    input.focus();
+    input.placeholder = "Nhập tên cá mới nhé!";
+    return;
+  }
+  const bought = game.buyCompanion({
+    name,
+    species: shopDraft.species,
+    color: shopDraft.color,
+  });
+  if (!bought) {
+    renderFishShop(game.state);
+    return;
+  }
+  input.value = "";
+  syncIdentity(game.state);
+  metersFromGame(game.state);
+  closeFishShop();
+}
+
 function openWorkBoard(state) {
   document.getElementById("work-modal").classList.remove("hidden");
   setUiPaused(true);
@@ -724,6 +918,7 @@ function submitJobAnswer(state) {
     if (!selectedChoice) {
       feedback.textContent = "Chọn một đáp án nhé!";
       feedback.className = "job-feedback bad";
+      playSfx("nope");
       return;
     }
     userInput = selectedChoice;
@@ -732,6 +927,7 @@ function submitJobAnswer(state) {
     if (!userInput.trim()) {
       feedback.textContent = "Gõ đáp án rồi gửi nhé!";
       feedback.className = "job-feedback bad";
+      playSfx("nope");
       return;
     }
   }
@@ -739,6 +935,7 @@ function submitJobAnswer(state) {
   if (!checkJobAnswer(job, userInput)) {
     feedback.textContent = "Chưa đúng — thử lại nào!";
     feedback.className = "job-feedback bad";
+    playSfx("nope");
     return;
   }
 
@@ -764,6 +961,12 @@ function submitJobAnswer(state) {
 }
 
 async function boot() {
+  bindSoundButtons();
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button");
+    if (!btn || btn.hasAttribute("data-sound-toggle")) return;
+    playSfx("tap");
+  });
   syncFeedLabel();
   try {
     await ensureJobsLoaded();
@@ -780,6 +983,8 @@ async function boot() {
       existing.inventory = {};
     }
     if (!Array.isArray(existing.placedDecor)) existing.placedDecor = [];
+    if (!Array.isArray(existing.companions)) existing.companions = [];
+    if (!existing.breedAt || typeof existing.breedAt !== "object") existing.breedAt = {};
     startPlay(existing);
   } else {
     initSetup();

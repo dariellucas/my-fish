@@ -7,8 +7,17 @@ import {
   PLAY_MOOD_BOOST,
   HOVER_PLAY,
   MAX_PLACED_DECOR,
+  MAX_FISH,
+  COLORS,
+  BREED_DELAY_SEC,
+  BREED_COOLDOWN_SEC,
+  BROOD_SIZE,
+  BABY_START_SIZE,
+  BABY_FREE_SIZE,
+  BABY_GROW_PER_SEC,
   getEmotion,
   getDecoration,
+  getSpecies,
 } from "./config.js";
 import { Fish } from "./fish.js";
 import { Tank } from "./tank.js";
@@ -21,6 +30,7 @@ import {
   newDecorUid,
 } from "./decorations.js";
 import { saveState } from "./storage.js";
+import { playSfx } from "./audio.js";
 
 export class Game {
   constructor(canvas, state, onStateChange) {
@@ -29,6 +39,16 @@ export class Game {
     this.state = state;
     this.onStateChange = onStateChange;
     this.fish = new Fish(state);
+    this.fish.placed = false;
+    this.fish.scaleMul = 1;
+    this.fish.dependent = false;
+    this.fish.record = null;
+    this.companions = [];
+    this.fetcher = null;
+    this.speaker = this.fish;
+    this.breedAcc = 0;
+    /** Giây cặp trưởng thành cùng loài đã ở cạnh nhau trong phiên này */
+    this.pairWait = {};
     this.tank = new Tank();
     this.ball = new Ball();
     this.speech = new SpeechBubbles();
@@ -71,6 +91,11 @@ export class Game {
     this.selectedDecorUid = null;
     this.draggingDecor = false;
     this.decorDirty = false;
+    if (!this.state.breedAt || typeof this.state.breedAt !== "object" || Array.isArray(this.state.breedAt)) {
+      this.state.breedAt = {};
+    }
+    if (!Array.isArray(this.state.companions)) this.state.companions = [];
+    for (const record of this.state.companions) this.spawnCompanion(record);
   }
 
   start() {
@@ -107,10 +132,7 @@ export class Game {
       cx: rect.width / 2,
       cy: rect.height / 2,
     };
-    if (!this.fish.x && !this.fish.y) {
-      this.fish.x = this.bounds.cx;
-      this.fish.y = this.bounds.cy;
-    }
+    this.placeUnpositionedFish();
   }
 
   setHint(text, seconds = 2.2) {
@@ -131,7 +153,7 @@ export class Game {
     if (this.feeding) return false;
 
     if ((this.state.coins ?? 0) < FEED_COST) {
-      this.speech.sayRandom(DIALOGUE.noMoney, {
+      this.sayFrom(this.fish, DIALOGUE.noMoney, {
         style: "exclaim",
         category: "noMoney",
         categoryCooldown: 2.5,
@@ -139,6 +161,7 @@ export class Game {
       });
       this.setHint(`Cần ${FEED_COST} xu để cho ăn`, 2.2);
       this.onStateChange?.(this.state);
+      playSfx("nope");
       return false;
     }
 
@@ -150,14 +173,15 @@ export class Game {
     this.persist(true);
 
     this.chompCooldown = 0;
-    this.fish.wiggleBoost = 2;
+    for (const fish of this.allFish()) fish.wiggleBoost = 2;
 
-    // Rắc thức ăn phía trên — cá sẽ bơi tới đớp từng viên
-    const n = 7;
-    const dropX = this.fish.x + (Math.random() - 0.5) * 60;
+    // Rắc thức ăn phía trên — cả bể bơi tới đớp
+    const n = Math.min(14, 7 + this.companions.length * 2);
+    const spread = 100 + this.companions.length * 40;
+    const dropX = this.fish.x + (Math.random() - 0.5) * 40;
     for (let i = 0; i < n; i++) {
       this.foodParticles.push({
-        x: dropX + (Math.random() - 0.5) * 100,
+        x: Math.max(16, Math.min((this.bounds.w || 320) - 16, dropX + (Math.random() - 0.5) * spread)),
         y: 24 + Math.random() * 36,
         vx: (Math.random() - 0.5) * 36,
         vy: 28 + Math.random() * 40,
@@ -167,12 +191,13 @@ export class Game {
       });
     }
 
-    this.speech.sayRandom(DIALOGUE.chomp, {
+    this.sayFrom(this.fish, DIALOGUE.chomp, {
       style: "exclaim",
       category: "chomp",
       categoryCooldown: 0.8,
       force: true,
     });
+    playSfx("splash");
     return true;
   }
 
@@ -180,6 +205,7 @@ export class Game {
   earnCoins(amount) {
     this.state.coins = Math.max(0, (this.state.coins ?? 0) + amount);
     this.persist(true);
+    playSfx("coin");
   }
 
   /**
@@ -189,7 +215,7 @@ export class Game {
   spendCoins(amount) {
     const n = Math.max(0, Math.floor(Number(amount) || 0));
     if ((this.state.coins ?? 0) < n) {
-      this.speech.sayRandom(DIALOGUE.noMoney, {
+      this.sayFrom(this.fish, DIALOGUE.noMoney, {
         style: "exclaim",
         category: "noMoney",
         categoryCooldown: 2.5,
@@ -197,6 +223,7 @@ export class Game {
       });
       this.setHint(`Cần ${n} xu`, 2.2);
       this.onStateChange?.(this.state);
+      playSfx("nope");
       return false;
     }
     this.state.coins -= n;
@@ -214,7 +241,53 @@ export class Game {
     this.state.inventory = inv;
     this.persist(true);
     this.setHint(`Đã mua ${def.name}!`, 2);
+    playSfx("coin");
     return true;
+  }
+
+  /**
+   * Mua thêm một con vào bể. Cá mới dùng chung độ no và tâm trạng.
+   * @param {{ name: string, species: string, color: string }} draft
+   * @returns {object | false}
+   */
+  buyCompanion(draft) {
+    const spec = getSpecies(draft?.species);
+    if (!spec || !COLORS.includes(draft?.color)) return false;
+    const roster = Array.isArray(this.state.companions) ? this.state.companions : [];
+    if (1 + roster.length >= MAX_FISH) {
+      this.sayFrom(this.fish, DIALOGUE.tankFull, {
+        style: "exclaim",
+        category: "tankFull",
+        categoryCooldown: 2,
+        force: true,
+      });
+      this.setHint(`Bể chỉ nuôi được ${MAX_FISH} cá`, 2.2);
+      playSfx("nope");
+      return false;
+    }
+    const name = String(draft.name || "").replace(/\s+/g, " ").trim().slice(0, 16);
+    if (!name) return false;
+    if (!this.spendCoins(spec.price)) return false;
+
+    const record = {
+      id: newCompanionId(),
+      name,
+      species: spec.id,
+      color: draft.color,
+    };
+    this.state.companions = [...roster, record];
+    const fish = this.spawnCompanion(record);
+    fish.wiggleBoost = 4;
+    this.state.mood = Math.min(100, (this.state.mood ?? 0) + 8);
+    this.persist(true);
+    this.sayFrom(this.fish, DIALOGUE.newFriend, {
+      style: "exclaim",
+      category: "newFriend",
+      force: true,
+    });
+    this.setHint(`${name} vào bể rồi!`, 2.4);
+    playSfx("splash");
+    return record;
   }
 
   inventoryCount(typeId) {
@@ -357,18 +430,24 @@ export class Game {
     if (this.decorateMode) this.exitDecorateMode();
     this.playMode = true;
     this.fetchPhase = "aim";
+    this.fetcher = null;
     this.ball.spawnAt(this.bounds.cx, this.bounds.h * 0.72);
-    this.fish.clearTarget("wander");
-    this.fish.carrying = false;
+    for (const fish of this.allFish()) {
+      fish.clearTarget("wander");
+      fish.carrying = false;
+    }
     this.setHint("Kéo bóng rồi thả để ném", 3);
   }
 
   exitPlayMode() {
     this.playMode = false;
     this.fetchPhase = "idle";
+    this.fetcher = null;
     this.ball.reset();
-    this.fish.carrying = false;
-    this.fish.clearTarget("wander");
+    for (const fish of this.allFish()) {
+      fish.carrying = false;
+      fish.clearTarget("wander");
+    }
     this.setHint("");
   }
 
@@ -393,6 +472,7 @@ export class Game {
     this.ball.release();
     this.fetchPhase = "fly";
     this.setHint("Cá đang đuổi theo!", 1.5);
+    playSfx("throw");
   }
 
   /** Chuột / ngón trên bể — cá chạy theo và tính là đang chơi */
@@ -400,7 +480,10 @@ export class Game {
     this.hoverActive = active;
     if (!active) {
       this.hoverSaid = false;
-      if (this.fish.mode === "follow") this.fish.clearTarget("wander");
+      for (const fish of this.allFish()) {
+        if (fish.dependent) continue;
+        if (fish.mode === "follow") fish.clearTarget("wander");
+      }
       return;
     }
     this.hoverX = x;
@@ -423,7 +506,8 @@ export class Game {
     }
 
     this.tank.update(dt);
-    this.tank.follow(this.fish.x, this.fish.y, this.bounds.w, this.bounds.h, dt);
+    const school = this.schoolCenter();
+    this.tank.follow(school.x, school.y, this.bounds.w, this.bounds.h, dt);
 
     this.updateFood(dt);
     this.updateEating(dt);
@@ -439,7 +523,16 @@ export class Game {
 
     this.ball.update(dt, this.bounds);
     this.updateFetch(dt);
-    this.fish.update(dt, this.bounds);
+    this.breedAcc += dt;
+    if (this.breedAcc >= 1) {
+      const step = this.breedAcc;
+      this.breedAcc = 0;
+      this.tryBreed(step);
+    }
+    this.growBabies(dt);
+    this.guideBabies();
+    for (const fish of this.allFish()) fish.update(dt, this.bounds);
+    this.separateFish();
     this.speech.update(dt);
 
     if (!this.hintSticky && this.hintTimer > 0) {
@@ -471,12 +564,25 @@ export class Game {
       !this.uiPaused;
 
     if (!canFollow) {
-      if (this.fish.mode === "follow") this.fish.clearTarget("wander");
+      for (const fish of this.allFish()) {
+        if (fish.dependent) continue;
+        if (fish.mode === "follow") fish.clearTarget("wander");
+      }
       return;
     }
 
-    this.fish.setTarget(this.hoverX, this.hoverY, "follow");
-    this.fish.wiggleBoost = Math.max(this.fish.wiggleBoost, 1.2);
+    const fishes = this.allFish().filter((fish) => !fish.dependent);
+    fishes.forEach((fish, i) => {
+      let x = this.hoverX;
+      let y = this.hoverY;
+      if (i > 0) {
+        const ang = ((i - 1) / Math.max(1, fishes.length - 1)) * Math.PI * 2;
+        x += Math.cos(ang) * 48;
+        y += Math.sin(ang) * 34;
+      }
+      fish.setTarget(x, y, "follow");
+      fish.wiggleBoost = Math.max(fish.wiggleBoost, 1.2);
+    });
     this.neglectSec = 0;
     this.state.lastPlayAt = Date.now();
 
@@ -490,7 +596,7 @@ export class Game {
     if (emotion !== this.prevEmotion) {
       if (emotion === "happy" && this.prevEmotion !== "happy") {
         this.sadSaid = false;
-        this.speech.sayRandom(DIALOGUE.fetchDone, {
+        this.sayFrom(this.fish, DIALOGUE.fetchDone, {
           category: "hoverPlay",
           categoryCooldown: 10,
         });
@@ -498,7 +604,7 @@ export class Game {
       this.prevEmotion = emotion;
     } else if (!this.hoverSaid && this.state.mood - before > 0) {
       this.hoverSaid = true;
-      this.speech.sayRandom(DIALOGUE.idle, {
+      this.sayFrom(this.fish, DIALOGUE.idle, {
         category: "hoverPlay",
         categoryCooldown: 8,
         duration: 1.4,
@@ -540,12 +646,12 @@ export class Game {
     const emotion = getEmotion(this.state.mood);
     if (emotion !== this.prevEmotion) {
       if (this.prevEmotion === "happy" && emotion === "normal") {
-        this.speech.sayRandom(DIALOGUE.becomeNormal, {
+        this.sayFrom(this.fish, DIALOGUE.becomeNormal, {
           category: "emotion",
           categoryCooldown: 12,
         });
       } else if (emotion === "sad" && this.prevEmotion !== "sad") {
-        this.speech.sayRandom(DIALOGUE.becomeSad, {
+        this.sayFrom(this.fish, DIALOGUE.becomeSad, {
           category: "emotion",
           categoryCooldown: 14,
           force: true,
@@ -562,7 +668,7 @@ export class Game {
     if (this.state.hunger < 25) {
       if (!this.hungerSaid) {
         this.hungerSaid = true;
-        this.speech.sayRandom(DIALOGUE.hungry, {
+        this.sayFrom(this.fish, DIALOGUE.hungry, {
           category: "hungry",
           categoryCooldown: 18,
         });
@@ -583,7 +689,7 @@ export class Game {
       this.idleTimer -= dt;
       if (this.idleTimer <= 0) {
         this.idleTimer = 14 + Math.random() * 16;
-        this.speech.sayRandom(DIALOGUE.idle, {
+        this.sayFrom(this.fish, DIALOGUE.idle, {
           category: "idle",
           categoryCooldown: 12,
           duration: 1.5,
@@ -628,48 +734,73 @@ export class Game {
     const alive = this.foodParticles.filter((p) => !p.eaten);
     if (alive.length === 0) {
       this.feeding = false;
-      this.fish.clearTarget("celebrate");
-      this.fish.wiggleBoost = 3.5;
-      this.speech.sayRandom(DIALOGUE.fedDone, {
+      for (const fish of this.allFish()) {
+        fish.clearTarget("celebrate");
+        fish.wiggleBoost = 3.5;
+      }
+      this.sayFrom(this.fish, DIALOGUE.fedDone, {
         style: "exclaim",
         category: "fedDone",
         force: true,
       });
+      playSfx("happy");
       this.hungerSaid = false;
       this.persist(true);
       return;
     }
 
-    // Bơi tới viên gần miệng nhất
-    const mouth = this.fish.mouthPos();
-    let nearest = alive[0];
-    let best = Infinity;
-    for (const p of alive) {
-      const d = Math.hypot(p.x - mouth.x, p.y - mouth.y);
-      if (d < best) {
-        best = d;
-        nearest = p;
+    const fishes = this.allFish().filter((fish) => !fish.dependent);
+    const pairs = [];
+    for (const fish of fishes) {
+      const mouth = fish.mouthPos();
+      for (const p of alive) {
+        pairs.push({
+          fish,
+          p,
+          d: Math.hypot(p.x - mouth.x, p.y - mouth.y),
+        });
       }
     }
-    this.fish.setTarget(nearest.x, nearest.y, "seek");
-
-    // Đớp khi đủ gần
-    if (best < 34 && this.chompCooldown <= 0) {
-      nearest.eaten = true;
-      this.fish.triggerChomp();
-      this.chompCooldown = 0.22;
-      this.spawnEatSparks(nearest.x, nearest.y);
-      this.speech.sayRandom(DIALOGUE.chomp, {
-        style: "exclaim",
-        category: "chomp",
-        categoryCooldown: 0.55,
-        duration: 1.1,
-      });
-
-      this.state.mood = Math.min(100, this.state.mood + 1.2);
-      this.state.growth = Math.min(1.2, this.state.growth + 0.005);
-      this.onStateChange?.(this.state);
+    pairs.sort((a, b) => a.d - b.d);
+    const assignment = new Map();
+    const taken = new Set();
+    for (const pair of pairs) {
+      if (assignment.has(pair.fish) || taken.has(pair.p)) continue;
+      assignment.set(pair.fish, pair);
+      taken.add(pair.p);
     }
+
+    for (const fish of fishes) {
+      const pair = assignment.get(fish);
+      if (!pair) {
+        if (fish.mode === "seek") fish.clearTarget("wander");
+        continue;
+      }
+      fish.setTarget(pair.p.x, pair.p.y, "seek");
+    }
+
+    if (this.chompCooldown > 0) return;
+    let bite = null;
+    for (const pair of assignment.values()) {
+      if (pair.d < 36 && (!bite || pair.d < bite.d)) bite = pair;
+    }
+    if (!bite) return;
+
+    bite.p.eaten = true;
+    bite.fish.triggerChomp();
+    this.chompCooldown = 0.16;
+    playSfx("chomp");
+    this.spawnEatSparks(bite.p.x, bite.p.y);
+    this.sayFrom(bite.fish, DIALOGUE.chomp, {
+      style: "exclaim",
+      category: "chomp",
+      categoryCooldown: 0.55,
+      duration: 1.1,
+    });
+
+    this.state.mood = Math.min(100, this.state.mood + 1.2);
+    this.state.growth = Math.min(1.2, this.state.growth + 0.005);
+    this.onStateChange?.(this.state);
   }
 
   spawnEatSparks(x, y) {
@@ -693,33 +824,36 @@ export class Game {
 
     if (this.fetchPhase === "fly" && this.ball.settled) {
       this.fetchPhase = "seek";
-      this.fish.setTarget(this.ball.x, this.ball.y, "seek");
+      this.fetcher = this.nearestFish(this.ball.x, this.ball.y);
     }
 
+    const hero = this.fetcher || this.fish;
+
     if (this.fetchPhase === "seek") {
-      this.fish.setTarget(this.ball.x, this.ball.y, "seek");
-      const dist = Math.hypot(this.fish.x - this.ball.x, this.fish.y - this.ball.y);
+      hero.setTarget(this.ball.x, this.ball.y, "seek");
+      const dist = Math.hypot(hero.x - this.ball.x, hero.y - this.ball.y);
       if (dist < 36) {
-        this.fish.carrying = true;
+        hero.carrying = true;
         this.ball.returning = true;
         this.ball.active = false;
         this.fetchPhase = "return";
         const homeX = this.bounds.cx;
         const homeY = this.bounds.h * 0.72;
-        this.fish.setTarget(homeX, homeY, "return");
-        this.speech.sayRandom(DIALOGUE.pickBall, {
+        hero.setTarget(homeX, homeY, "return");
+        this.sayFrom(hero, DIALOGUE.pickBall, {
           style: "exclaim",
           category: "pickBall",
           force: true,
         });
+        playSfx("bubble");
       }
     }
 
     if (this.fetchPhase === "return") {
       const homeX = this.bounds.cx;
       const homeY = this.bounds.h * 0.72;
-      this.fish.setTarget(homeX, homeY, "return");
-      const dist = Math.hypot(this.fish.x - homeX, this.fish.y - homeY);
+      hero.setTarget(homeX, homeY, "return");
+      const dist = Math.hypot(hero.x - homeX, hero.y - homeY);
       if (dist < 28) {
         this.completeFetch();
       }
@@ -727,19 +861,22 @@ export class Game {
   }
 
   completeFetch() {
-    this.fish.carrying = false;
-    this.fish.clearTarget("celebrate");
-    this.fish.wiggleBoost = 4;
+    const hero = this.fetcher || this.fish;
+    hero.carrying = false;
+    hero.clearTarget("celebrate");
+    hero.wiggleBoost = 4;
+    this.fetcher = null;
     this.state.lastPlayAt = Date.now();
     this.neglectSec = 0;
     this.state.mood = Math.max(this.state.mood, PLAY_MOOD_BOOST);
     this.state.hunger = Math.max(0, this.state.hunger - 3);
     this.prevEmotion = getEmotion(this.state.mood);
-    this.speech.sayRandom(DIALOGUE.fetchDone, {
+    this.sayFrom(hero, DIALOGUE.fetchDone, {
       style: "exclaim",
       category: "fetchDone",
       force: true,
     });
+    playSfx("happy");
     this.sadSaid = false;
     this.persist(true);
 
@@ -792,8 +929,281 @@ export class Game {
     }
 
     this.ball.draw(ctx);
-    this.fish.draw(ctx, t);
-    this.speech.draw(ctx, this.fish.x, this.fish.y, this.fish.facing, this.bounds);
+    const school = this.allFish().slice().sort((a, b) => a.y - b.y);
+    for (const fish of school) fish.draw(ctx, t);
+    this.drawFishLabels(ctx);
+    const speaker = this.speaker || this.fish;
+    this.speech.draw(ctx, speaker.x, speaker.y, speaker.facing, this.bounds);
+  }
+
+  allFish() {
+    return [this.fish, ...this.companions];
+  }
+
+  schoolCenter() {
+    const fishes = this.allFish();
+    let x = 0;
+    let y = 0;
+    for (const fish of fishes) {
+      x += fish.x;
+      y += fish.y;
+    }
+    const n = fishes.length || 1;
+    return { x: x / n, y: y / n };
+  }
+
+  nearestFish(x, y) {
+    let best = null;
+    let bestD = Infinity;
+    for (const fish of this.allFish()) {
+      if (fish.dependent) continue;
+      const d = Math.hypot(fish.x - x, fish.y - y);
+      if (d < bestD) {
+        bestD = d;
+        best = fish;
+      }
+    }
+    return best || this.fish;
+  }
+
+  sayFrom(fish, lines, opts) {
+    this.speaker = fish || this.fish;
+    this.speech.sayRandom(lines, opts);
+  }
+
+  spawnCompanion(record, at) {
+    const fish = new Fish(companionView(this.state, record));
+    fish.rosterId = record.id;
+    fish.record = record;
+    const size = record.size == null ? 1 : record.size;
+    fish.scaleMul = size;
+    fish.dependent = size < BABY_FREE_SIZE;
+    fish.phase = Math.random() * Math.PI * 2;
+    fish.bob = Math.random() * Math.PI * 2;
+    fish.placed = false;
+    const { w, h, cx, cy } = this.bounds;
+    if (at && w > 0 && h > 0) {
+      fish.x = at.x;
+      fish.y = at.y;
+      fish.placed = true;
+    } else if (w > 0 && h > 0) {
+      fish.x = cx + (Math.random() - 0.5) * Math.min(w * 0.5, 200);
+      fish.y = cy + (Math.random() - 0.5) * Math.min(h * 0.36, 140);
+      fish.placed = true;
+    }
+    this.companions.push(fish);
+    return fish;
+  }
+
+  isAdult(fish) {
+    const size = fish.record?.size;
+    return size == null || size >= 1;
+  }
+
+  tryBreed(step) {
+    const groups = new Map();
+    for (const fish of this.allFish()) {
+      if (!this.isAdult(fish)) continue;
+      const id = fish.state.species;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(fish);
+    }
+
+    for (const id of Object.keys(this.pairWait)) {
+      if (!groups.has(id) || groups.get(id).length < 2) this.pairWait[id] = 0;
+    }
+
+    const now = Date.now();
+    const breedAt = this.state.breedAt || {};
+    for (const [speciesId, parents] of groups) {
+      if (parents.length < 2) continue;
+      if (this.allFish().length >= MAX_FISH) return;
+      this.pairWait[speciesId] = (this.pairWait[speciesId] || 0) + step;
+      if (this.pairWait[speciesId] < BREED_DELAY_SEC) continue;
+      const last = Number(breedAt[speciesId]) || 0;
+      if (last && now - last < BREED_COOLDOWN_SEC * 1000) continue;
+      this.spawnBrood(speciesId, parents);
+    }
+  }
+
+  spawnBrood(speciesId, parents) {
+    const room = MAX_FISH - this.allFish().length;
+    const count = Math.min(BROOD_SIZE, room);
+    if (count <= 0) return;
+
+    const a = parents[0];
+    const b = parents[1] || parents[0];
+    const cx = (a.x + b.x) / 2;
+    const cy = (a.y + b.y) / 2;
+    const colors = parents.map((fish) => fish.record?.color || fish.state.color);
+    const used = new Set([
+      this.state.name,
+      ...(this.state.companions || []).map((row) => row.name),
+    ]);
+    const born = [];
+    for (let i = 0; i < count; i++) {
+      let n = 1;
+      let name = `Nhí ${n}`;
+      while (used.has(name)) {
+        n += 1;
+        name = `Nhí ${n}`;
+      }
+      used.add(name);
+      const record = {
+        id: newCompanionId(),
+        name,
+        species: speciesId,
+        color: colors[Math.floor(Math.random() * colors.length)] || colors[0],
+        size: BABY_START_SIZE,
+      };
+      born.push(record);
+      const fish = this.spawnCompanion(record, {
+        x: cx + (Math.random() - 0.5) * 36,
+        y: cy + (Math.random() - 0.5) * 24,
+      });
+      fish.wiggleBoost = 3;
+    }
+
+    this.state.companions = [...(this.state.companions || []), ...born];
+    this.state.breedAt = { ...(this.state.breedAt || {}), [speciesId]: Date.now() };
+    this.state.mood = Math.min(100, (this.state.mood ?? 0) + 6);
+    this.persist(true);
+    this.sayFrom(a, DIALOGUE.babies, {
+      style: "exclaim",
+      category: "babies",
+      force: true,
+    });
+    this.setHint("Có cá con rồi!", 2.4);
+    playSfx("splash");
+  }
+
+  growBabies(dt) {
+    let freed = null;
+    for (const fish of this.companions) {
+      const record = fish.record;
+      if (!record || record.size == null || record.size >= 1) continue;
+      const wasDependent = fish.dependent;
+      let next = record.size + BABY_GROW_PER_SEC * dt;
+      if (next >= 1) next = 1;
+      record.size = next;
+      fish.scaleMul = next;
+      fish.dependent = next < BABY_FREE_SIZE;
+      if (wasDependent && !fish.dependent) freed = fish;
+    }
+    if (!freed) return;
+    this.sayFrom(freed, DIALOGUE.babyFree, {
+      style: "exclaim",
+      category: "babyFree",
+      force: true,
+    });
+    this.setHint("Cá con tự bơi rồi!", 2.2);
+    this.persist(true);
+  }
+
+  guideBabies() {
+    const babies = this.companions.filter((fish) => fish.dependent);
+    if (!babies.length) return;
+    const t = performance.now() / 1000;
+    const groups = new Map();
+    for (const baby of babies) {
+      const id = baby.state.species;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(baby);
+    }
+    for (const [speciesId, group] of groups) {
+      const parents = this.allFish().filter(
+        (fish) => this.isAdult(fish) && fish.state.species === speciesId
+      );
+      if (!parents.length) continue;
+      const a = parents[0];
+      const b = parents[1] || parents[0];
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      group.forEach((baby, i) => {
+        const ang = t * 1.3 + (i / group.length) * Math.PI * 2;
+        const radius = 26 + (i % 2) * 12;
+        baby.setTarget(
+          cx + Math.cos(ang) * radius,
+          cy + Math.sin(ang) * radius * 0.7,
+          "follow"
+        );
+      });
+    }
+  }
+
+  placeUnpositionedFish() {
+    if (this.bounds.w <= 0 || this.bounds.h <= 0) return;
+    const fishes = this.allFish().filter((fish) => !fish.placed);
+    if (!fishes.length) return;
+    const ring = Math.min(90, this.bounds.w * 0.18);
+    fishes.forEach((fish, i) => {
+      const alone = fishes.length === 1 && fish === this.fish;
+      const ang = -Math.PI / 2 + (i / fishes.length) * Math.PI * 2;
+      const radius = alone ? 0 : ring;
+      fish.x = this.bounds.cx + Math.cos(ang) * radius;
+      fish.y = this.bounds.cy + Math.sin(ang) * radius * 0.72;
+      fish.placed = true;
+    });
+  }
+
+  separateFish() {
+    const fishes = this.allFish();
+    if (fishes.length < 2 || this.bounds.w < 40) return;
+    const minDist = 58;
+    const busy = (fish) =>
+      fish.mode === "seek" || fish.mode === "follow" || fish.mode === "return";
+    for (let i = 0; i < fishes.length; i++) {
+      for (let j = i + 1; j < fishes.length; j++) {
+        const a = fishes[i];
+        const b = fishes[j];
+        if (a.dependent || b.dependent) continue;
+        if (busy(a) && busy(b)) continue;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        let dist = Math.hypot(dx, dy);
+        if (dist >= minDist) continue;
+        if (dist < 0.5) {
+          dx = i - j || 1;
+          dy = 0.4;
+          dist = Math.hypot(dx, dy);
+        }
+        const overlap = (minDist - dist) * 0.35;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+      }
+    }
+    const { w, h } = this.bounds;
+    for (const fish of fishes) {
+      fish.x = Math.max(28, Math.min(w - 28, fish.x));
+      fish.y = Math.max(28, Math.min(h - 28, fish.y));
+    }
+  }
+
+  drawFishLabels(ctx) {
+    if (this.companions.length === 0) return;
+    ctx.save();
+    ctx.font = "700 13px Nunito, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    for (const fish of this.allFish()) {
+      const name = fish.state?.name || "";
+      if (!name) continue;
+      const mul = fish.scaleMul ?? 1;
+      const y = fish.y + 16 + 30 * mul;
+      ctx.font = mul < BABY_FREE_SIZE
+        ? "700 11px Nunito, sans-serif"
+        : "700 13px Nunito, sans-serif";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(8, 40, 60, 0.45)";
+      ctx.fillStyle = "white";
+      ctx.strokeText(name, fish.x, y);
+      ctx.fillText(name, fish.x, y);
+    }
+    ctx.restore();
   }
 
   canvasPointFromEvent(e) {
@@ -810,4 +1220,32 @@ function pullToward(value, target, step) {
   if (value > target) return Math.max(target, value - step);
   if (value < target) return Math.min(target, value + step);
   return value;
+}
+
+function newCompanionId() {
+  return `f-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/** Cá mua thêm đọc đói / vui / lớn từ bể, ngoại hình từ hồ sơ riêng. */
+function companionView(tank, record) {
+  return {
+    get name() {
+      return record.name;
+    },
+    get species() {
+      return record.species;
+    },
+    get color() {
+      return record.color;
+    },
+    get hunger() {
+      return tank.hunger;
+    },
+    get mood() {
+      return tank.mood;
+    },
+    get growth() {
+      return tank.growth;
+    },
+  };
 }

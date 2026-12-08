@@ -16,7 +16,10 @@
     <!-- Màn hình tạo cá -->
     <section id="setup" class="screen hidden">
       <div class="setup-card">
-        <h1 class="brand">My Fish</h1>
+        <div class="setup-top">
+          <h1 class="brand">My Fish</h1>
+          <button id="btn-sound-setup" class="btn ghost dark icon-btn" type="button" data-sound-toggle aria-pressed="true" aria-label="Tắt tiếng">🔊</button>
+        </div>
         <p class="setup-hint">Tạo bạn cá của con</p>
 
         <label class="field">
@@ -70,6 +73,7 @@
           </div>
         </div>
         <div class="header-actions">
+          <button id="btn-sound" class="btn ghost icon-btn" type="button" data-sound-toggle aria-pressed="true" aria-label="Tắt tiếng">🔊</button>
           <button id="btn-decorate" class="btn ghost" type="button">Trang trí</button>
           <button id="btn-customize" class="btn ghost" type="button">Vẻ ngoài</button>
         </div>
@@ -80,7 +84,7 @@
         <p id="hint" class="hint"></p>
       </div>
 
-      <nav class="actions actions-3">
+      <nav class="actions actions-4">
         <button id="btn-feed" class="btn action" type="button">
           <span class="action-emoji" aria-hidden="true">🍽</span>
           <span id="feed-label">Cho ăn · 10 xu</span>
@@ -92,6 +96,10 @@
         <button id="btn-play-ball" class="btn action" type="button">
           <span class="action-emoji" aria-hidden="true">🎾</span>
           Chơi bóng
+        </button>
+        <button id="btn-buy-fish" class="btn action" type="button">
+          <span class="action-emoji" aria-hidden="true">🐟</span>
+          Mua cá
         </button>
       </nav>
 
@@ -154,6 +162,40 @@
       </div>
     </div>
 
+    <!-- Modal mua thêm cá -->
+    <div id="fish-shop-modal" class="modal hidden" role="dialog" aria-labelledby="fish-shop-title">
+      <div class="modal-card work-card fish-shop-card">
+        <div class="work-header">
+          <h2 id="fish-shop-title">Mua thêm cá</h2>
+          <button id="btn-close-fish-shop" class="btn ghost dark" type="button">Đóng</button>
+        </div>
+        <div class="fish-shop-body">
+          <p id="fish-shop-blurb" class="work-sub">Chọn bạn mới cho bể</p>
+          <p id="fish-shop-coins" class="decor-coins-line">Bạn có 0 xu</p>
+          <canvas id="fish-shop-preview" width="320" height="96" aria-hidden="true"></canvas>
+          <label class="field">
+            <span>Tên cá mới</span>
+            <input id="fish-shop-name" type="text" maxlength="16" placeholder="Ví dụ: Nemo" autocomplete="off" />
+          </label>
+          <div class="field">
+            <span>Chủng loại</span>
+            <div id="fish-shop-species" class="chip-row"></div>
+          </div>
+          <div class="field">
+            <span>Màu sắc</span>
+            <div id="fish-shop-colors" class="color-row"></div>
+          </div>
+          <h3 class="fish-roster-title">Cá trong bể</h3>
+          <div id="fish-roster" class="job-list"></div>
+        </div>
+        <div class="fish-shop-footer">
+          <p id="fish-shop-price" class="decor-coins-line">Giá: 30 xu</p>
+          <button id="btn-buy-fish-confirm" class="btn primary" type="button">Mua · 30 xu</button>
+          <button id="btn-fish-shop-earn" class="btn ghost dark decor-earn" type="button">Đi làm để có thêm xu</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Modal bảng việc / làm bài -->
     <div id="work-modal" class="modal hidden" role="dialog" aria-labelledby="work-title">
       <div class="modal-card work-card">
@@ -162,7 +204,7 @@
             <h2 id="work-title">Bảng việc làm</h2>
             <button id="btn-close-work" class="btn ghost dark" type="button">Đóng</button>
           </div>
-          <p class="work-sub">Chọn một job freelancer để kiếm xu mua thức ăn.</p>
+          <p class="work-sub">Chọn một job freelancer để kiếm xu mua thức ăn và cá mới.</p>
           <div id="job-list" class="job-list"></div>
         </div>
 

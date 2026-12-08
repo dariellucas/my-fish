@@ -5,6 +5,8 @@ import {
   COLORS,
   DECORATIONS,
   MAX_PLACED_DECOR,
+  MAX_FISH,
+  BABY_START_SIZE,
 } from "./config.js";
 
 const DECOR_IDS = new Set(DECORATIONS.map((d) => d.id));
@@ -29,6 +31,8 @@ export function loadState() {
       completedJobs: Array.isArray(data.completedJobs) ? data.completedJobs : [],
       inventory: sanitizeInventory(data.inventory),
       placedDecor: sanitizePlacedDecor(data.placedDecor),
+      companions: sanitizeCompanions(data.companions),
+      breedAt: sanitizeBreedAt(data.breedAt),
       lastPlayAt: Number(data.lastPlayAt) || 0,
     };
   } catch {
@@ -50,6 +54,46 @@ function sanitizeInventory(raw) {
   for (const [id, count] of Object.entries(raw)) {
     if (!DECOR_IDS.has(id)) continue;
     const n = Math.floor(Number(count));
+    if (n > 0) out[id] = n;
+  }
+  return out;
+}
+
+function sanitizeCompanions(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const id = String(item.id || "");
+    if (!id || seen.has(id)) continue;
+    const name = String(item.name || "").replace(/\s+/g, " ").trim().slice(0, 16);
+    if (!name) continue;
+    const speciesOk = SPECIES.some((s) => s.id === item.species);
+    const colorOk = COLORS.includes(item.color);
+    seen.add(id);
+    const row = {
+      id,
+      name,
+      species: speciesOk ? item.species : DEFAULT_STATE.species,
+      color: colorOk ? item.color : COLORS[0],
+    };
+    if (item.size != null && item.size !== "") {
+      const size = clamp(Number(item.size), BABY_START_SIZE, 1);
+      if (Number.isFinite(size) && size < 1) row.size = size;
+    }
+    out.push(row);
+    if (out.length >= MAX_FISH - 1) break;
+  }
+  return out;
+}
+
+function sanitizeBreedAt(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [id, ts] of Object.entries(raw)) {
+    if (!SPECIES.some((s) => s.id === id)) continue;
+    const n = Number(ts);
     if (n > 0) out[id] = n;
   }
   return out;

@@ -19,6 +19,7 @@
 5. **Hover chơi** — di chuột (hoặc chạm) trên bể → cá chạy theo, tăng cảm xúc
 6. **Đi làm** — chọn job freelancer, làm đúng mới nhận xu
 7. **Vẻ ngoài** — đổi chủng / màu bất cứ lúc nào; có thể tạo cá mới
+8. **Tiếng** — nút 🔊 trên thanh trên (và lúc tạo cá). Nhạc nền pentatonic nhẹ cùng tiếng đớp, ném bóng, xu, và trả lời sai. Tắt/bật được nhớ ở `localStorage` (`my-fish-audio-v1`). Nhạc bắt đầu sau lần chạm đầu tiên.
 
 ## Loài cá
 
