@@ -342,13 +342,13 @@ export class Fish {
     const expr = this.expression;
     const blink = this.blink > 0;
     const open = this.mouthOpen;
-    if (!farAlready) this.paintEye(ctx, spec.far, w, h, pal, spec.eye, false);
+    if (!farAlready && !spec.far.hide) this.paintEye(ctx, spec.far, w, h, pal, spec.eye, false);
     this.paintEye(ctx, spec.near, w, h, pal, spec.eye, false);
 
     const droop = expr === "sad" || expr === "hungry";
     const lift = expr === "happy" ? -1 : droop ? 1 : 0;
     for (const eye of [spec.far, spec.near]) {
-      if (eye.nobrow) continue;
+      if (eye.hide || eye.nobrow) continue;
       const ex = w * eye.x;
       const ey = h * eye.y;
       const er = h * eye.ry;
@@ -559,7 +559,7 @@ const MOUTH_LOCAL = {
   clown: { x: 0.38, y: 0.1 },
   blob: { x: 0.3, y: 0.14 },
   betta: { x: 0.4, y: 0.08 },
-  neon: { x: 0.38, y: 0.1 },
+  neon: { x: 0.46, y: 0.08 },
 };
 
 function lobe(ctx, ax, ay, c1x, c1y, tipx, tipy, c2x, c2y) {
@@ -574,6 +574,32 @@ function paintFin(ctx, pal, fill, width, path) {
   ctx.fillStyle = fill;
   ctx.fill();
   strokeOutline(ctx, pal.ink, width);
+  ctx.stroke();
+}
+
+function sheerFin(ctx, pal, width, path) {
+  ctx.save();
+  ctx.beginPath();
+  path();
+  ctx.globalAlpha = 0.78;
+  ctx.fillStyle = pal.fin;
+  ctx.fill();
+  ctx.restore();
+  ctx.beginPath();
+  path();
+  strokeOutline(ctx, pal.ink, width);
+  ctx.stroke();
+}
+
+function finRays(ctx, segments) {
+  ctx.beginPath();
+  for (const [x1, y1, x2, y2] of segments) {
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
+  ctx.strokeStyle = "rgba(255,255,255,0.55)";
+  ctx.lineWidth = 1.35;
+  ctx.lineCap = "round";
   ctx.stroke();
 }
 
@@ -848,56 +874,114 @@ const SPECIES_ART = {
   },
   neon: {
     eye: "cartoon",
-    near: { x: 0.14, y: -0.04, rx: 0.09, ry: 0.17 },
-    far: { x: 0.3, y: -0.1, rx: 0.065, ry: 0.13 },
-    blush: [{ x: 0.08, y: 0.16, rx: 0.05, ry: 0.04 }],
-    mouth: { x: 0.38, y: 0.1, happy: "d" },
+    near: { x: 0.3, y: -0.04, rx: 0.068, ry: 0.15 },
+    far: { hide: true, nobrow: true, x: 0, y: 0, rx: 0, ry: 0 },
+    blush: [{ x: 0.22, y: 0.14, rx: 0.04, ry: 0.03 }],
+    mouth: { x: 0.46, y: 0.08, happy: "u" },
     body(ctx, w, h) {
-      ctx.moveTo(w * 0.48, h * 0.02);
-      ctx.bezierCurveTo(w * 0.4, -h * 0.36, w * 0.05, -h * 0.46, -w * 0.2, -h * 0.3);
-      ctx.bezierCurveTo(-w * 0.48, -h * 0.12, -w * 0.48, h * 0.18, -w * 0.18, h * 0.32);
-      ctx.bezierCurveTo(w * 0.08, h * 0.44, w * 0.36, h * 0.3, w * 0.48, h * 0.02);
+      ctx.moveTo(w * 0.55, h * 0.04);
+      ctx.bezierCurveTo(w * 0.46, -h * 0.1, w * 0.26, -h * 0.32, w * 0.04, -h * 0.34);
+      ctx.bezierCurveTo(-w * 0.18, -h * 0.36, -w * 0.4, -h * 0.18, -w * 0.5, -h * 0.04);
+      ctx.bezierCurveTo(-w * 0.52, h * 0.02, -w * 0.42, h * 0.12, -w * 0.24, h * 0.16);
+      ctx.bezierCurveTo(-w * 0.02, h * 0.26, w * 0.22, h * 0.24, w * 0.4, h * 0.14);
+      ctx.bezierCurveTo(w * 0.5, h * 0.08, w * 0.57, h * 0.05, w * 0.55, h * 0.04);
     },
     markings(ctx, w, h, pal) {
-      ctx.strokeStyle = pal.stripe;
-      ctx.lineWidth = Math.max(3.5, w * 0.04);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.02, -h * 0.02);
+      ctx.lineTo(-w * 0.5, -h * 0.02);
+      ctx.lineTo(-w * 0.5, h * 0.08);
+      ctx.bezierCurveTo(-w * 0.32, h * 0.22, -w * 0.08, h * 0.3, w * 0.1, h * 0.14);
+      ctx.closePath();
+      ctx.fillStyle = pal.bellyRed;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.moveTo(w * 0.22, -h * 0.1);
+      ctx.lineTo(-w * 0.5, -h * 0.06);
+      ctx.lineTo(-w * 0.5, h * 0.05);
+      ctx.lineTo(w * 0.2, h * 0.04);
+      ctx.closePath();
+      ctx.fillStyle = pal.stripeEdge;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(w * 0.2, -h * 0.055);
+      ctx.lineTo(-w * 0.5, -h * 0.02);
+      ctx.lineTo(-w * 0.5, h * 0.018);
+      ctx.lineTo(w * 0.18, h * 0.01);
+      ctx.closePath();
+      ctx.fillStyle = pal.stripe;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(w * 0.18, -h * 0.038);
+      ctx.lineTo(-w * 0.46, -h * 0.012);
+      ctx.strokeStyle = "rgba(255,255,255,0.8)";
+      ctx.lineWidth = Math.max(1.4, h * 0.028);
       ctx.lineCap = "round";
-      for (let i = 0; i < 4; i++) {
-        const x = -0.22 + i * 0.12;
-        ctx.beginPath();
-        ctx.moveTo(w * x, -h * 0.32);
-        ctx.quadraticCurveTo(w * (x + 0.06), 0, w * (x - 0.02), h * 0.3);
-        ctx.stroke();
-      }
-      ctx.fillStyle = pal.spot;
-      for (const [x, y] of [[0.05, -0.08], [0.18, 0.06], [-0.08, 0.08], [0.28, -0.02]]) {
-        ctx.beginPath();
-        ctx.ellipse(w * x, h * y, w * 0.04, h * 0.045, 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(w * 0.22, -h * 0.12);
+      ctx.quadraticCurveTo(w * 0.12, h * 0.0, w * 0.2, h * 0.12);
+      ctx.strokeStyle = pal.gill;
+      ctx.lineWidth = Math.max(2.6, w * 0.03);
+      ctx.stroke();
     },
     backFins(ctx, w, h, und, flap, pal) {
-      const tw = flap * h * 0.35;
-      paintFin(ctx, pal, pal.fin, 2.6, () => {
-        ctx.moveTo(-w * 0.28, 0);
-        ctx.quadraticCurveTo(-w * 0.6, -h * 0.55 + tw, -w * 0.95, -h * 0.08 + tw);
-        ctx.quadraticCurveTo(-w * 0.62, 0, -w * 0.95, h * 0.12 - tw);
-        ctx.quadraticCurveTo(-w * 0.6, h * 0.5 - tw, -w * 0.28, 0);
+      const tw = flap * h * 0.28;
+      sheerFin(ctx, pal, 2.4, () => {
+        ctx.moveTo(-w * 0.42, -h * 0.05);
+        ctx.quadraticCurveTo(-w * 0.72, -h * 0.5 + tw, -w * 1.02, -h * 0.38 + tw * 0.35);
+        ctx.quadraticCurveTo(-w * 0.82, -h * 0.08, -w * 0.7, h * 0.01);
+        ctx.quadraticCurveTo(-w * 0.82, h * 0.1, -w * 1.02, h * 0.36 - tw * 0.35);
+        ctx.quadraticCurveTo(-w * 0.72, h * 0.48 - tw, -w * 0.42, h * 0.08);
+        ctx.quadraticCurveTo(-w * 0.5, h * 0.01, -w * 0.42, -h * 0.05);
       });
-      paintFin(ctx, pal, pal.finDeep, 2.4, () => {
-        lobe(ctx, -w * 0.02, -h * 0.28, w * 0.12, -h * 0.72, w * 0.26, -h * 0.2, w * 0.06, -h * 0.3);
+      finRays(ctx, [
+        [-w * 0.46, 0, -w * 0.96, -h * 0.28],
+        [-w * 0.46, 0, -w * 0.98, -h * 0.1],
+        [-w * 0.46, h * 0.02, -w * 0.96, h * 0.1],
+        [-w * 0.46, h * 0.02, -w * 0.96, h * 0.26],
+      ]);
+      sheerFin(ctx, pal, 2.3, () => {
+        ctx.moveTo(w * 0.02, -h * 0.3);
+        ctx.lineTo(-w * 0.06, -h * 0.9);
+        ctx.quadraticCurveTo(-w * 0.22, -h * 0.48, -w * 0.34, -h * 0.12);
+        ctx.quadraticCurveTo(-w * 0.14, -h * 0.32, w * 0.02, -h * 0.3);
       });
-      paintFin(ctx, pal, pal.fin, 2.2, () => {
-        lobe(ctx, 0, h * 0.22, -w * 0.04, h * 0.5, -w * 0.16, h * 0.28, 0.01, h * 0.22);
+      finRays(ctx, [
+        [-w * 0.02, -h * 0.28, -w * 0.08, -h * 0.78],
+        [-w * 0.08, -h * 0.24, -w * 0.16, -h * 0.58],
+        [-w * 0.14, -h * 0.2, -w * 0.24, -h * 0.36],
+      ]);
+      sheerFin(ctx, pal, 2.2, () => {
+        ctx.moveTo(w * 0.02, h * 0.16);
+        ctx.quadraticCurveTo(-w * 0.14, h * 0.58, -w * 0.4, h * 0.18);
+        ctx.quadraticCurveTo(-w * 0.18, h * 0.1, w * 0.02, h * 0.16);
+      });
+      finRays(ctx, [
+        [-w * 0.02, h * 0.16, -w * 0.16, h * 0.42],
+        [-w * 0.08, h * 0.16, -w * 0.26, h * 0.32],
+      ]);
+      sheerFin(ctx, pal, 2, () => {
+        ctx.moveTo(w * 0.08, h * 0.16);
+        ctx.quadraticCurveTo(w * 0.02, h * 0.42, -w * 0.1, h * 0.26);
+        ctx.quadraticCurveTo(-w * 0.02, h * 0.14, w * 0.08, h * 0.16);
       });
     },
     pectoral(ctx, w, h, flap, pal) {
       ctx.save();
-      ctx.translate(w * 0.02, h * 0.14);
-      ctx.rotate(-0.4 + flap);
-      paintFin(ctx, pal, pal.finDeep, 2.2, () => {
-        lobe(ctx, 0, 0, w * 0.08, h * 0.2, -w * 0.1, h * 0.14, 0, h * 0.04);
+      ctx.translate(w * 0.04, h * 0.1);
+      ctx.rotate(-0.7 + flap);
+      sheerFin(ctx, pal, 2.1, () => {
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-w * 0.04, h * 0.2, -w * 0.18, h * 0.12);
+        ctx.quadraticCurveTo(-w * 0.08, h * 0.02, 0, 0);
       });
+      finRays(ctx, [
+        [0, h * 0.02, -w * 0.14, h * 0.08],
+        [0, h * 0.02, -w * 0.12, h * 0.12],
+      ]);
       ctx.restore();
     },
   },
@@ -943,9 +1027,11 @@ function paletteFor(shape, user) {
   if (shape === "neon") {
     return {
       ...shared,
-      stripe: markOf(src),
-      spot: accent,
-      finDeep: accent,
+      fin: tune(src, { dl: 0.18, ds: -0.28 }),
+      stripe: "#2ad8ff",
+      stripeEdge: "#1560c8",
+      bellyRed: "#ff2a3a",
+      gill: "#ff3d4e",
     };
   }
   return {

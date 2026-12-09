@@ -33,9 +33,9 @@ export const SPECIES = [
     id: "neon",
     name: "Cá neon",
     price: 200,
-    shape: "neon", // xanh ngọc sọc sóng chấm cam, miệng cười chữ D (Ảnh 5)
-    body: 1.08,
-    tall: 1.4,
+    shape: "neon", // thân thon, một mắt, sọc xanh ngang, bụng đỏ
+    body: 1.2,
+    tall: 1.12,
     fin: 1.0,
     eye: 1.0,
   },
