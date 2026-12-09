@@ -286,7 +286,7 @@ export class Fish {
 
     const spec = SPECIES_ART[shape] || SPECIES_ART.goldfish;
     const blinking = this.blink > 0;
-    const protrude = !!spec.far.out && !blinking;
+    const protrude = !!spec.far.out && (!blinking || spec.far.peek);
     if (protrude) {
       this.paintEye(ctx, spec.far, bodyW, bodyH, pal, spec.eye, false);
     }
@@ -348,6 +348,7 @@ export class Fish {
     const droop = expr === "sad" || expr === "hungry";
     const lift = expr === "happy" ? -1 : droop ? 1 : 0;
     for (const eye of [spec.far, spec.near]) {
+      if (eye.nobrow) continue;
       const ex = w * eye.x;
       const ey = h * eye.y;
       const er = h * eye.ry;
@@ -555,7 +556,7 @@ export class Fish {
 
 const MOUTH_LOCAL = {
   goldfish: { x: 0.2, y: 0.16 },
-  clown: { x: 0.34, y: 0.14 },
+  clown: { x: 0.38, y: 0.1 },
   blob: { x: 0.3, y: 0.14 },
   betta: { x: 0.4, y: 0.08 },
   neon: { x: 0.38, y: 0.1 },
@@ -640,61 +641,82 @@ const SPECIES_ART = {
   },
   clown: {
     eye: "cartoon",
-    far: { x: 0.4, y: -0.2, rx: 0.09, ry: 0.16, out: true },
-    near: { x: 0.16, y: -0.02, rx: 0.11, ry: 0.2 },
-    blush: [{ x: 0.08, y: 0.22, rx: 0.06, ry: 0.045 }],
-    mouth: { x: 0.34, y: 0.14, happy: "wide" },
+    far: { x: 0.22, y: -0.36, rx: 0.05, ry: 0.096, out: true, peek: true, nobrow: true },
+    near: { x: 0.3, y: -0.04, rx: 0.068, ry: 0.125 },
+    blush: [{ x: 0.24, y: 0.16, rx: 0.048, ry: 0.036 }],
+    mouth: { x: 0.38, y: 0.1, happy: "wide" },
     body(ctx, w, h) {
-      ctx.moveTo(w * 0.42, h * 0.04);
-      ctx.bezierCurveTo(w * 0.36, -h * 0.34, w * 0.02, -h * 0.48, -w * 0.22, -h * 0.32);
-      ctx.bezierCurveTo(-w * 0.48, -h * 0.16, -w * 0.5, h * 0.12, -w * 0.28, h * 0.28);
-      ctx.bezierCurveTo(-w * 0.08, h * 0.42, w * 0.22, h * 0.36, w * 0.42, h * 0.04);
+      // Mõm tròn → lưng cao → cuống đuôi thon → bụng → cằm
+      ctx.moveTo(w * 0.34, -h * 0.2);
+      ctx.bezierCurveTo(w * 0.14, -h * 0.5, -w * 0.16, -h * 0.54, -w * 0.36, -h * 0.34);
+      ctx.bezierCurveTo(-w * 0.5, -h * 0.2, -w * 0.54, -h * 0.02, -w * 0.5, h * 0.1);
+      ctx.bezierCurveTo(-w * 0.4, h * 0.26, -w * 0.1, h * 0.46, w * 0.18, h * 0.38);
+      ctx.bezierCurveTo(w * 0.38, h * 0.3, w * 0.48, h * 0.14, w * 0.46, -h * 0.02);
+      ctx.bezierCurveTo(w * 0.44, -h * 0.12, w * 0.4, -h * 0.16, w * 0.34, -h * 0.2);
     },
     markings(ctx, w, h, pal) {
       ctx.lineCap = "round";
-      for (const x of [0.02, 0.22]) {
+      // Ba sọc cá hề: sau mắt, giữa thân, gốc đuôi
+      for (const x of [0.02, -0.14, -0.36]) {
         ctx.beginPath();
-        ctx.moveTo(w * x, -h * 0.42);
-        ctx.quadraticCurveTo(w * (x + 0.06), 0, w * (x - 0.02), h * 0.38);
+        ctx.moveTo(w * x, -h * 0.56);
+        ctx.quadraticCurveTo(w * (x + 0.045), 0, w * (x - 0.02), h * 0.52);
         ctx.strokeStyle = pal.ink;
-        ctx.lineWidth = Math.max(8, w * 0.1);
+        ctx.lineWidth = Math.max(9, w * 0.105);
         ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(w * x, -h * 0.38);
-        ctx.quadraticCurveTo(w * (x + 0.05), 0, w * (x - 0.015), h * 0.34);
+        ctx.moveTo(w * x, -h * 0.54);
+        ctx.quadraticCurveTo(w * (x + 0.035), 0, w * (x - 0.015), h * 0.48);
         ctx.strokeStyle = "#fffaf2";
-        ctx.lineWidth = Math.max(4.5, w * 0.055);
+        ctx.lineWidth = Math.max(4.5, w * 0.052);
         ctx.stroke();
       }
+      ctx.beginPath();
+      ctx.moveTo(w * 0.14, -h * 0.18);
+      ctx.quadraticCurveTo(w * 0.08, h * 0.02, w * 0.12, h * 0.2);
+      ctx.strokeStyle = "rgba(20,40,50,0.22)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
     },
     backFins(ctx, w, h, und, flap, pal) {
-      const tw = flap * h * 0.4;
+      const tw = flap * h * 0.28;
       paintFin(ctx, pal, pal.fin, 2.6, () => {
-        ctx.moveTo(-w * 0.22, -h * 0.04);
-        ctx.quadraticCurveTo(-w * 0.55, -h * 0.55 + tw, -w * 0.95, -h * 0.05 + tw);
-        ctx.quadraticCurveTo(-w * 0.6, h * 0.15, -w * 0.22, h * 0.04);
+        ctx.moveTo(-w * 0.4, -h * 0.1);
+        ctx.quadraticCurveTo(-w * 0.78, -h * 0.58 + tw, -w * 1.02, -h * 0.2 + tw * 0.35);
+        ctx.quadraticCurveTo(-w * 1.12, h * 0.02, -w * 1.02, h * 0.24 - tw * 0.35);
+        ctx.quadraticCurveTo(-w * 0.78, h * 0.58 - tw, -w * 0.4, h * 0.14);
+        ctx.quadraticCurveTo(-w * 0.5, h * 0.02, -w * 0.4, -h * 0.1);
       });
       ctx.beginPath();
-      ctx.moveTo(-w * 0.7, -h * 0.22);
-      ctx.quadraticCurveTo(-w * 0.85, 0, -w * 0.68, h * 0.12);
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 3;
+      ctx.moveTo(-w * 0.5, -h * 0.02);
+      ctx.lineTo(-w * 0.96, -h * 0.12 + tw * 0.2);
+      ctx.moveTo(-w * 0.5, h * 0.02);
+      ctx.lineTo(-w * 1.0, h * 0.02);
+      ctx.moveTo(-w * 0.5, h * 0.06);
+      ctx.lineTo(-w * 0.96, h * 0.16 - tw * 0.2);
+      ctx.strokeStyle = "rgba(255,255,255,0.45)";
+      ctx.lineWidth = 1.6;
       ctx.stroke();
-      paintFin(ctx, pal, pal.finDeep, 2.4, () => {
-        lobe(ctx, -w * 0.05, -h * 0.28, w * 0.05, -h * 0.78, w * 0.16, -h * 0.22, w * 0.02, -h * 0.32);
+      paintFin(ctx, pal, pal.fin, 2.4, () => {
+        ctx.moveTo(-w * 0.08, -h * 0.44);
+        ctx.quadraticCurveTo(-w * 0.14, -h * 0.86, -w * 0.3, -h * 0.7);
+        ctx.quadraticCurveTo(-w * 0.44, -h * 0.5, -w * 0.46, -h * 0.18);
+        ctx.quadraticCurveTo(-w * 0.22, -h * 0.46, -w * 0.08, -h * 0.44);
       });
       paintFin(ctx, pal, pal.fin, 2.3, () => {
-        lobe(ctx, w * 0.12, -h * 0.22, w * 0.2, -h * 0.62, w * 0.3, -h * 0.16, w * 0.16, -h * 0.24);
+        ctx.moveTo(-w * 0.06, h * 0.32);
+        ctx.quadraticCurveTo(-w * 0.2, h * 0.66, -w * 0.38, h * 0.28);
+        ctx.quadraticCurveTo(-w * 0.22, h * 0.2, -w * 0.06, h * 0.32);
       });
     },
     pectoral(ctx, w, h, flap, pal) {
       ctx.save();
-      ctx.translate(-w * 0.02, h * 0.16);
-      ctx.rotate(0.4 + flap);
-      paintFin(ctx, pal, pal.fin, 2.4, () => {
+      ctx.translate(w * 0.1, h * 0.1);
+      ctx.rotate(-0.45 + flap);
+      paintFin(ctx, pal, pal.fin, 2.2, () => {
         ctx.moveTo(0, 0);
-        ctx.quadraticCurveTo(w * 0.22, h * 0.02, w * 0.16, h * 0.22);
-        ctx.quadraticCurveTo(w * 0.02, h * 0.16, 0, 0);
+        ctx.quadraticCurveTo(-w * 0.02, h * 0.24, -w * 0.2, h * 0.14);
+        ctx.quadraticCurveTo(-w * 0.08, h * 0.02, 0, 0);
       });
       ctx.restore();
     },

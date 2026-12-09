@@ -273,16 +273,26 @@ function wirePlayControls(state) {
       const p = game.canvasPointFromEvent(e);
       game.pointerMove(p.x, p.y);
     };
+    const gestureOnCanvas = (e) => {
+      const node = e.target instanceof Element ? e.target : e.target?.parentElement;
+      return !!node && (node === canvas || canvas.contains(node));
+    };
     const onUp = (e) => {
       if (!game) return;
+      const onCanvas = gestureOnCanvas(e);
       if (game.decorateMode) {
-        e.preventDefault();
+        // Đang thả trên nút (Xong / Nhặt lại): đừng preventDefault kẻo mobile nuốt click
+        if (!onCanvas && !game.draggingDecor) return;
+        if (e.cancelable) e.preventDefault();
         game.decorPointerUp();
         refreshDecorToolbar(game.state);
         return;
       }
       if (game.playMode) {
-        e.preventDefault();
+        // touchend.preventDefault() hủy sự kiện click. Trên mobile, chạm "Dừng chơi"
+        // nổi lên window và bị nuốt — desktop không có touchend nên vẫn bấm được.
+        if (!onCanvas && !game.ball.held) return;
+        if (e.cancelable) e.preventDefault();
         game.pointerUp();
         return;
       }

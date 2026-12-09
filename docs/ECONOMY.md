@@ -1,7 +1,7 @@
 # My Fish — Kinh tế & Job
 
 > Cập nhật khi đổi giá xu, thưởng job, hoặc nội dung bài.  
-> Lần rà soát gần nhất: 2026-12-08 (trang trí bể)  
+> Lần rà soát gần nhất: 2026-12-09 (thêm đồ trang trí đáy biển)  
 > Nguồn số: [`js/config.js`](../js/config.js), [`js/jobs.js`](../js/jobs.js)
 
 ## Xu
@@ -20,9 +20,21 @@
 | Job đố vui / đoán từ (`quiz`) | **+18** |
 | Job dịch Việt → Anh (`translate`) | **+20** |
 | Mua Rong biển | **-12** |
+| Mua Sao biển | **-14** |
+| Mua Vỏ sò sọc | **-14** |
 | Mua Đá | **-15** |
+| Mua Ốc xoắn | **-16** |
+| Mua Rong lá | **-18** |
+| Mua Sò xanh | **-20** |
+| Mua Ống biển | **-22** |
+| Mua San hô vàng | **-24** |
 | Mua San hô | **-25** |
+| Mua Hải quỳ tím | **-26** |
+| Mua Hải quỳ cam | **-30** |
+| Mua San hô tím | **-32** |
+| Mua San hô nhánh | **-38** |
 | Mua Rương | **-40** |
+| Mua Vòm đá | **-50** |
 | Mua Lâu đài | **-60** |
 
 Hằng số:

@@ -2,7 +2,7 @@ export const SPECIES = [
   {
     id: "vang",
     name: "Cá vàng",
-    price: 30,
+    price: 200,
     shape: "goldfish", // chibi tròn sọc cam vàng, mắt hạt đậu (Ảnh 1)
     body: 1.06,
     tall: 1.52,
@@ -12,17 +12,17 @@ export const SPECIES = [
   {
     id: "he",
     name: "Cá hề",
-    price: 40,
-    shape: "clown", // bầu thuôn, sọc trắng viền navy, mắt xa nhô trán (Ảnh 2)
-    body: 1.1,
-    tall: 1.38,
+    price: 200,
+    shape: "clown", // oval cá: mõm, cuống đuôi, 3 sọc, mắt trong đầu
+    body: 1.2,
+    tall: 1.18,
     fin: 1.0,
     eye: 1.0,
   },
   {
     id: "betta",
     name: "Cá betta",
-    price: 55,
+    price: 200,
     shape: "betta", // đầu vàng thân xanh sọc, vây lưng gai + vây cam dài (Ảnh 4)
     body: 1.12,
     tall: 1.32,
@@ -32,7 +32,7 @@ export const SPECIES = [
   {
     id: "neon",
     name: "Cá neon",
-    price: 45,
+    price: 200,
     shape: "neon", // xanh ngọc sọc sóng chấm cam, miệng cười chữ D (Ảnh 5)
     body: 1.08,
     tall: 1.4,
@@ -42,7 +42,7 @@ export const SPECIES = [
   {
     id: "mun",
     name: "Cá mún",
-    price: 35,
+    price: 200,
     shape: "blob", // tròn bầu xanh ngọc–xanh dương có vảy, mắt anime, vây lime (Ảnh 3)
     body: 1.04,
     tall: 1.62,
@@ -90,20 +90,20 @@ export const DEFAULT_STATE = {
 export const MAX_FISH = 11;
 
 /** Hai cá trưởng thành cùng loài ở cạnh nhau bao lâu thì đẻ */
-export const BREED_DELAY_SEC = 20;
+export const BREED_DELAY_SEC = 60;
 /** Nghỉ giữa hai lần đẻ của cùng một loài */
-export const BREED_COOLDOWN_SEC = 180;
+export const BREED_COOLDOWN_SEC = 540;
 /** Số cá con mỗi lần đẻ, cắt theo chỗ trống trong bể */
 export const BROOD_SIZE = 3;
 /** Tỉ lệ kích thước lúc mới đẻ so với bố mẹ */
-export const BABY_START_SIZE = 0.2;
+export const BABY_START_SIZE = 0.1;
 /** Đủ tỉ lệ này thì tự bơi, không còn bám bố mẹ */
 export const BABY_FREE_SIZE = 0.5;
 /**
  * Tỉ lệ lớn thêm mỗi giây khi game đang mở.
- * 0.2 → 0.5 khoảng 90 giây, tới 1.0 khoảng 4 phút.
+ * 0.1 → 0.5 khoảng 12 phút, tới 1.0 khoảng 28 phút.
  */
-export const BABY_GROW_PER_SEC = 0.0034;
+export const BABY_GROW_PER_SEC = 0.00053;
 
 /** @returns {typeof SPECIES[number] | undefined} */
 export function getSpecies(id) {
@@ -112,7 +112,7 @@ export function getSpecies(id) {
 
 /** Giá xu để mua thêm một con theo chủng loại */
 export function fishPrice(speciesId) {
-  return getSpecies(speciesId)?.price ?? 40;
+  return getSpecies(speciesId)?.price ?? 200;
 }
 
 /** Catalog trang trí bể (vẽ procedural trên canvas) */
@@ -127,6 +127,24 @@ export const DECORATIONS = [
     hitR: 28,
   },
   {
+    id: "starfish",
+    name: "Sao biển",
+    price: 14,
+    kind: "starfish",
+    scale: 1.35,
+    color: "#f08a3c",
+    hitR: 30,
+  },
+  {
+    id: "stripe-shell",
+    name: "Vỏ sò sọc",
+    price: 14,
+    kind: "stripeShell",
+    scale: 1,
+    color: "#e2c36a",
+    hitR: 28,
+  },
+  {
     id: "rock",
     name: "Đá",
     price: 15,
@@ -135,6 +153,53 @@ export const DECORATIONS = [
     rh: 22,
     color: "#5c8794",
     hitR: 36,
+  },
+  {
+    id: "spiral",
+    name: "Ốc xoắn",
+    price: 16,
+    kind: "spiral",
+    scale: 1,
+    color: "#e6b34a",
+    hitR: 24,
+  },
+  {
+    id: "lettuce",
+    name: "Rong lá",
+    price: 18,
+    kind: "lettuce",
+    scale: 1,
+    color: "#3cb87a",
+    hitR: 32,
+  },
+  {
+    id: "clams",
+    name: "Sò xanh",
+    price: 20,
+    kind: "clams",
+    scale: 1,
+    color: "#4a6ec4",
+    hitR: 30,
+  },
+  {
+    id: "tubes",
+    name: "Ống biển",
+    price: 22,
+    kind: "tubes",
+    scale: 1,
+    color: "#f08a3a",
+    hitR: 28,
+    thumbScale: 0.46,
+  },
+  {
+    id: "coral-gold",
+    name: "San hô vàng",
+    price: 24,
+    kind: "branch",
+    scale: 0.74,
+    color: "#f0b03a",
+    hitR: 32,
+    thumbScale: 0.4,
   },
   {
     id: "coral",
@@ -146,12 +211,62 @@ export const DECORATIONS = [
     hitR: 32,
   },
   {
+    id: "bloom",
+    name: "Hải quỳ tím",
+    price: 26,
+    kind: "bloom",
+    scale: 1,
+    color: "#e090d0",
+    hitR: 32,
+    thumbScale: 0.44,
+  },
+  {
+    id: "anemone",
+    name: "Hải quỳ cam",
+    price: 30,
+    kind: "anemone",
+    scale: 1,
+    color: "#ff6a2a",
+    hitR: 36,
+    thumbScale: 0.38,
+  },
+  {
+    id: "coral-purple",
+    name: "San hô tím",
+    price: 32,
+    kind: "branch",
+    scale: 0.92,
+    color: "#c47ad8",
+    hitR: 38,
+    thumbScale: 0.34,
+  },
+  {
+    id: "coral-branch",
+    name: "San hô nhánh",
+    price: 38,
+    kind: "branch",
+    scale: 1.08,
+    color: "#ff7a32",
+    hitR: 46,
+    thumbScale: 0.3,
+  },
+  {
     id: "chest",
     name: "Rương",
     price: 40,
     kind: "chest",
     scale: 1,
     hitR: 34,
+  },
+  {
+    id: "arch",
+    name: "Vòm đá",
+    price: 50,
+    kind: "arch",
+    scale: 1,
+    color: "#6a7d92",
+    hitR: 48,
+    thumbScale: 0.4,
   },
   {
     id: "castle",
