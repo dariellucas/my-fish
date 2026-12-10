@@ -40,8 +40,8 @@ export class Fish {
     const tall = sp.tall ?? 1;
     return {
       scale,
-      bodyW: 78 * sp.body * scale,
-      bodyH: 42 * tall * scale * hungerH,
+      bodyW: 39 * sp.body * scale,
+      bodyH: 21 * tall * scale * hungerH,
       eyeMul: sp.eye ?? 1,
       finMul: sp.fin ?? 1,
       shape: sp.shape || "goldfish",

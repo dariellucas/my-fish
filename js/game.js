@@ -3,6 +3,15 @@ import {
   MOOD_DRAIN,
   DIALOGUE,
   FEED_COST,
+  FILTER_COST,
+  FILTER_PAD_COST,
+  WATER_DIRT_PER_SEC,
+  WATER_CLEAN_PER_SEC,
+  PAD_WEAR_PER_SEC,
+  WATER_DIRTY_AT,
+  WATER_MURKY_HINT_AT,
+  DIRTY_WATER_MOOD_TARGET,
+  DIRTY_WATER_MOOD_PULL,
   PLAY_NEGLECT,
   PLAY_MOOD_BOOST,
   HOVER_PLAY,
@@ -69,6 +78,9 @@ export class Game {
     this._onResize = () => this.resize();
     this.hungerSaid = false;
     this.sadSaid = false;
+    this.dirtyWaterSaid = false;
+    this.padSpentSaid = false;
+    this.murkyHintSaid = false;
     this.idleTimer = 8 + Math.random() * 10;
     this.prevEmotion = getEmotion(state.mood);
     if (!this.state.lastPlayAt) {
@@ -242,6 +254,73 @@ export class Game {
     this.persist(true);
     this.setHint(`Đã mua ${def.name}!`, 2);
     playSfx("coin");
+    return true;
+  }
+
+  /** Mua máy lọc một lần, gắn sẵn, kèm bông mới. */
+  buyFilter() {
+    if (this.state.hasFilter) {
+      this.setHint("Đã có máy lọc rồi", 2);
+      return false;
+    }
+    if (!this.spendCoins(FILTER_COST)) return false;
+    this.state.hasFilter = true;
+    this.state.padLife = 100;
+    this.padSpentSaid = false;
+    this.persist(true);
+    this.setHint("Đã lắp máy lọc nước!", 2.2);
+    this.sayFrom(this.fish, DIALOGUE.filterOn, {
+      style: "exclaim",
+      category: "filterOn",
+      force: true,
+    });
+    playSfx("coin");
+    return true;
+  }
+
+  /** Mua một bông lọc vào kho. Cần đã có máy. */
+  buyFilterPad() {
+    if (!this.state.hasFilter) {
+      this.setHint("Hãy mua máy lọc trước", 2.2);
+      playSfx("nope");
+      return false;
+    }
+    if (!this.spendCoins(FILTER_PAD_COST)) return false;
+    this.state.filterPads = Math.max(0, Math.floor(this.state.filterPads || 0)) + 1;
+    this.persist(true);
+    this.setHint("Đã mua bông lọc!", 2);
+    playSfx("coin");
+    return true;
+  }
+
+  /** Lắp bông trong kho. Chỉ khi bông đang dùng chưa đầy. */
+  replaceFilterPad() {
+    if (!this.state.hasFilter) {
+      this.setHint("Hãy mua máy lọc trước", 2.2);
+      playSfx("nope");
+      return false;
+    }
+    const pads = Math.max(0, Math.floor(this.state.filterPads || 0));
+    if (pads <= 0) {
+      this.setHint("Hết bông lọc rồi", 2.2);
+      playSfx("nope");
+      return false;
+    }
+    if ((this.state.padLife ?? 0) >= 100) {
+      this.setHint("Bông lọc vẫn còn mới", 2);
+      return false;
+    }
+    this.state.filterPads = pads - 1;
+    this.state.padLife = 100;
+    this.padSpentSaid = false;
+    this.persist(true);
+    this.setHint("Đã thay bông lọc!", 2.2);
+    this.sayFrom(this.fish, DIALOGUE.padFresh, {
+      style: "exclaim",
+      category: "padFresh",
+      force: true,
+    });
+    playSfx("splash");
     return true;
   }
 
@@ -499,6 +578,7 @@ export class Game {
     this.state.hunger = Math.max(0, this.state.hunger - HUNGER_DRAIN * dt);
     this.updateHoverPlay(dt);
     this.updateEmotion(dt);
+    this.updateWater(dt);
 
     // slight growth loss when very hungry
     if (this.state.hunger < 20) {
@@ -550,6 +630,84 @@ export class Game {
     }
 
     this.onStateChange?.(this.state);
+  }
+
+  /**
+   * Nước đục khi máy không chạy. Máy đang lọc thì nước sạch lại và bông hao.
+   * Chỉ tick khi game đang mở (cùng vòng update với độ no).
+   */
+  updateWater(dt) {
+    const hasFilter = !!this.state.hasFilter;
+    let pad = Number(this.state.padLife);
+    if (!Number.isFinite(pad)) pad = 0;
+    let clean = Number(this.state.cleanliness);
+    if (!Number.isFinite(clean)) clean = 100;
+    const running = hasFilter && pad > 0;
+
+    if (running) {
+      clean = Math.min(100, clean + WATER_CLEAN_PER_SEC * dt);
+      pad = Math.max(0, pad - PAD_WEAR_PER_SEC * dt);
+      if (pad <= 0) {
+        pad = 0;
+        this.padJustSpent = true;
+      }
+    } else {
+      clean = Math.max(0, clean - WATER_DIRT_PER_SEC * dt);
+    }
+
+    if (hasFilter && pad <= 0) this.padJustSpent = true;
+
+    this.state.cleanliness = clean;
+    this.state.padLife = pad;
+
+    if (this.padJustSpent && !this.padSpentSaid) {
+      this.padSpentSaid = true;
+      this.sayFrom(this.fish, DIALOGUE.padSpent, {
+        style: "exclaim",
+        category: "padSpent",
+        categoryCooldown: 20,
+        force: true,
+      });
+    }
+    if (this.padJustSpent && !this.padSpentHinted && !this.hintSticky && !this.uiPaused) {
+      this.padSpentHinted = true;
+      this.setHint("Bông lọc bẩn rồi — hãy thay bông", 3.2);
+    }
+
+    if (
+      !this.murkyHintSaid &&
+      !hasFilter &&
+      clean < WATER_MURKY_HINT_AT &&
+      !this.hintSticky &&
+      !this.uiPaused
+    ) {
+      this.murkyHintSaid = true;
+      this.setHint("Nước đang đục — hãy mua máy lọc", 3.2);
+    }
+
+    if (clean < WATER_DIRTY_AT) {
+      if (!this.dirtyWaterSaid) {
+        this.dirtyWaterSaid = true;
+        this.sayFrom(this.fish, DIALOGUE.dirtyWater, {
+          category: "dirtyWater",
+          categoryCooldown: 20,
+        });
+      }
+      if (this.state.mood > DIRTY_WATER_MOOD_TARGET) {
+        this.state.mood = Math.max(
+          DIRTY_WATER_MOOD_TARGET,
+          this.state.mood - DIRTY_WATER_MOOD_PULL * dt
+        );
+      }
+    } else if (clean > WATER_DIRTY_AT + 15) {
+      this.dirtyWaterSaid = false;
+    }
+
+    if (pad > 8) {
+      this.padSpentSaid = false;
+      this.padSpentHinted = false;
+      this.padJustSpent = false;
+    }
   }
 
   /**
@@ -684,6 +842,7 @@ export class Game {
       !this.playMode &&
       !this.hoverActive &&
       this.state.hunger > 35 &&
+      (this.state.cleanliness ?? 100) >= WATER_DIRTY_AT &&
       emotion !== "sad"
     ) {
       this.idleTimer -= dt;
@@ -899,7 +1058,12 @@ export class Game {
     const { ctx } = this;
     const { w, h } = this.bounds;
     ctx.clearRect(0, 0, w, h);
-    this.tank.draw(ctx, w, h);
+    const water = {
+      cleanliness: this.state.cleanliness ?? 100,
+      hasFilter: !!this.state.hasFilter,
+      padLife: this.state.padLife ?? 0,
+    };
+    this.tank.draw(ctx, w, h, water);
 
     drawPlacedDecorations(ctx, this.state.placedDecor, w, h, t, {
       selectedUid: this.decorateMode ? this.selectedDecorUid : null,
@@ -932,6 +1096,7 @@ export class Game {
     const school = this.allFish().slice().sort((a, b) => a.y - b.y);
     for (const fish of school) fish.draw(ctx, t);
     this.drawFishLabels(ctx);
+    this.tank.drawFilter(ctx, w, h, water);
     const speaker = this.speaker || this.fish;
     this.speech.draw(ctx, speaker.x, speaker.y, speaker.facing, this.bounds);
   }

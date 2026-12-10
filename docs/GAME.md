@@ -1,7 +1,7 @@
 # My Fish — Gameplay
 
 > Cập nhật khi đổi cơ chế chơi, loài cá, hoặc hành vi.  
-> Lần rà soát gần nhất: 2026-12-08 (QA Phase 1: feed guard, ball held, uiPaused, cá mới)
+> Lần rà soát gần nhất: 2026-12-10 (lọc nước: độ sạch, máy lọc, bông lọc)
 
 ## Tóm tắt
 
@@ -15,11 +15,12 @@
 1. **Tạo cá** — nhập tên, chọn chủng loại, chọn màu (nút màu có sẵn)
 2. **Nuôi trong bể** — parallax, cá bơi, bubble thoại manga
 3. **Cho ăn** — tốn xu, cá đớp từng viên thức ăn
-4. **Chơi bóng** — kéo–thả ném (lực theo độ dài kéo), cá nhặt mang về
-5. **Hover chơi** — di chuột (hoặc chạm) trên bể → cá chạy theo, tăng cảm xúc
-6. **Đi làm** — chọn job freelancer, làm đúng mới nhận xu
-7. **Vẻ ngoài** — đổi chủng / màu bất cứ lúc nào; có thể tạo cá mới
-8. **Tiếng** — nút 🔊 trên thanh trên (và lúc tạo cá). Nhạc nền pentatonic nhẹ cùng tiếng đớp, ném bóng, xu, và trả lời sai. Tắt/bật được nhớ ở `localStorage` (`my-fish-audio-v1`). Nhạc bắt đầu sau lần chạm đầu tiên.
+4. **Lọc nước** — nước đục dần khi đang mở game; mua máy lọc, rồi mua bông lọc khi bông bẩn
+5. **Chơi bóng** — kéo–thả ném (lực theo độ dài kéo), cá nhặt mang về
+6. **Hover chơi** — di chuột (hoặc chạm) trên bể → cá chạy theo, tăng cảm xúc
+7. **Đi làm** — chọn job freelancer, làm đúng mới nhận xu
+8. **Vẻ ngoài** — đổi chủng / màu bất cứ lúc nào; có thể tạo cá mới
+9. **Tiếng** — nút 🔊 trên thanh trên (và lúc tạo cá). Nhạc nền pentatonic nhẹ cùng tiếng đớp, ném bóng, xu, và trả lời sai. Tắt/bật được nhớ ở `localStorage` (`my-fish-audio-v1`). Nhạc bắt đầu sau lần chạm đầu tiên.
 
 ## Loài cá
 
@@ -48,6 +49,10 @@ Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 | `mood` | Tâm trạng 0–100 | Nền cho **cảm xúc**; tụt khi lâu không chơi bóng |
 | `growth` | Độ lớn / béo 0.35–1.2 | Tăng khi ăn, giảm nhẹ khi rất đói |
 | `coins` | Xu | Xem [ECONOMY.md](ECONOMY.md) |
+| `cleanliness` | Độ sạch nước 0–100 | Chỉ giảm khi **đang mở game** và máy không chạy. Bể cũ thiếu field = 100 |
+| `hasFilter` | Đã mua máy lọc | Một lần. Máy luôn treo góc phải; chưa mua thì đèn tắt |
+| `padLife` | Bông đang lắp 0–100 | 0 thì máy ngừng lọc |
+| `filterPads` | Bông trong kho | Đồ tiêu hao |
 | `completedJobs` | Job đã làm xong | Reset chu kỳ khi hết pool |
 | `lastPlayAt` | Timestamp chơi bóng gần nhất | Lưu khi fetch xong; **không** dùng để trừ mood khi reload (neglect là timer phiên) |
 
@@ -73,7 +78,7 @@ Không tăng neglect / không tụt cảm xúc theo neglect khi:
 
 - Đang trong chế độ **Chơi bóng**
 - Đang **hover chơi** trên canvas
-- Modal **Đi làm** hoặc **Vẻ ngoài** đang mở (`Game.uiPaused`)
+- Modal **Đi làm**, **Vẻ ngoài**, **Lọc nước**, cửa hàng cá hoặc trang trí đang mở (`Game.uiPaused`)
 
 Hằng số: `EMOTION_THRESHOLDS`, `PLAY_NEGLECT`, `PLAY_MOOD_BOOST`, `HOVER_PLAY` trong [`js/config.js`](../js/config.js).
 
@@ -97,6 +102,21 @@ Nguồn: [`js/fish.js`](../js/fish.js) (`energy`, `isLively`, `isSluggish`, `upd
 - Nút **Cho ăn** disable khi thiếu xu hoặc đang đớp (tránh spam trừ xu)
 - Nhãn giá lấy từ `FEED_COST` (không hardcode)
 
+## Lọc nước
+
+Nước bẩn và bông lọc hao **chỉ khi game đang chạy**, không trừ khi đóng tab.
+
+- Chưa có máy, hoặc `padLife` về 0: `cleanliness` giảm `WATER_DIRT_PER_SEC` (**0.1**/giây, khoảng 17 phút từ 100 về 0)
+- Máy lọc luôn treo **góc phải**, vẽ trên mặt kính, to hơn cá. Chưa mua: đèn xám, không bọt, không lọc. Cửa hàng có hình máy
+- **Mua máy · 50 xu** (`FILTER_COST`) một lần → `hasFilter`, bông mới `padLife = 100`, đèn xanh và có bọt
+- Máy đang chạy (`padLife > 0`): độ sạch tăng `WATER_CLEAN_PER_SEC` (**0.4**/giây) rồi giữ 100. Bông hao `PAD_WEAR_PER_SEC` (**0.035**/giây, khoảng 48 phút) kể cả khi nước đã sạch
+- Hết bông: máy còn, đèn đỏ, hết bọt, nước đục lại. Cá nói một lần
+- **Mua bông · 18 xu** (`FILTER_PAD_COST`) chỉ khi đã có máy, cộng `filterPads`
+- **Thay bông** trừ 1 trong kho và đặt `padLife = 100`. Nút tắt khi chưa có máy, hết bông kho, hoặc bông đang dùng vẫn đầy
+- Lần đầu độ sạch xuống dưới 70 mà chưa có máy: hint “Nước đang đục — hãy mua máy lọc”
+- Dưới 40: nước nhìn đục (nền ngả rêu, hạt lơ lửng), cá nói một lần. Nếu mood đang trên 50 thì kéo xuống về 50 (`DIRTY_WATER_MOOD_PULL` **0.12**/giây). Chơi bóng và vuốt cá vẫn kéo vui lên được
+- Nút **Lọc nước** mở modal; thanh **Nước** trên header. Hết xu thì thoại `noMoney` (cùng `spendCoins`)
+
 ## Cá mới
 
 - Trong modal **Vẻ ngoài** → **Cá mới…** (confirm) → xóa `localStorage` và về màn tạo cá
@@ -116,5 +136,6 @@ Bubble canvas neo trên cá; câu theo ngữ cảnh trong `DIALOGUE` ([`js/confi
 - Đớp / ăn xong / nhặt bóng / fetch xong
 - Đói / buồn / idle
 - Hết xu khi bấm Cho ăn
+- Nước bẩn / bông lọc hết / vừa lắp máy / vừa thay bông
 
 Hint đáy màn hình chỉ dùng cho **hướng dẫn UI** (vd. “Kéo bóng rồi thả…”).

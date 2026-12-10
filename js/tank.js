@@ -11,6 +11,13 @@ export class Tank {
       speed: 12 + Math.random() * 28,
       wobble: Math.random() * Math.PI * 2,
     }));
+    this.specks = Array.from({ length: 22 }, () => ({
+      x: Math.random(),
+      y: Math.random(),
+      r: 1.1 + Math.random() * 2.4,
+      speed: 4 + Math.random() * 10,
+      wobble: Math.random() * Math.PI * 2,
+    }));
     this.camX = 0;
     this.camY = 0;
   }
@@ -32,17 +39,27 @@ export class Tank {
         b.x = Math.random();
       }
     }
+    for (const s of this.specks) {
+      s.y -= (s.speed * dt) / 900;
+      s.wobble += dt * 0.8;
+      if (s.y < -0.05) {
+        s.y = 1.05;
+        s.x = Math.random();
+      }
+    }
   }
 
-  draw(ctx, w, h) {
+  draw(ctx, w, h, water = {}) {
     const cx = this.camX;
     const cy = this.camY;
+    const cleanliness = clampPct(water.cleanliness ?? 100);
+    const dirt = 1 - cleanliness / 100;
 
-    // far water
+    // far water — sạch xanh, bẩn thì ngả rêu nâu
     const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, "#7ec8e8");
-    g.addColorStop(0.45, "#3aa0c8");
-    g.addColorStop(1, "#1a6f96");
+    g.addColorStop(0, mixHex("#7ec8e8", "#a3a86e", dirt));
+    g.addColorStop(0.45, mixHex("#3aa0c8", "#6d7a45", dirt));
+    g.addColorStop(1, mixHex("#1a6f96", "#3e4a32", dirt));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, h);
 
@@ -57,7 +74,8 @@ export class Tank {
       ctx.lineTo(x + 90, h);
       ctx.lineTo(x - 30, h);
       ctx.closePath();
-      ctx.fillStyle = `rgba(255,255,255,${0.04 + (i % 2) * 0.025})`;
+      const ray = (0.04 + (i % 2) * 0.025) * (1 - dirt * 0.85);
+      ctx.fillStyle = `rgba(255,255,255,${ray})`;
       ctx.fill();
     }
     ctx.restore();
@@ -133,6 +151,45 @@ export class Tank {
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
+
+    this.drawMurk(ctx, w, h, dirt);
+  }
+
+  /** Lớp đục và hạt lơ lửng. Nằm trên nền bể, cá vẽ đè lên nên vẫn nhìn rõ. */
+  drawMurk(ctx, w, h, dirt) {
+    if (dirt < 0.02) return;
+    ctx.fillStyle = `rgba(86, 78, 36, ${dirt * 0.34})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = `rgba(58, 86, 42, ${dirt * 0.2})`;
+    ctx.fillRect(0, 0, w, h);
+
+    if (dirt < 0.08) return;
+    const alpha = Math.min(0.55, dirt * 0.5);
+    for (const s of this.specks) {
+      const x = s.x * w + Math.sin(s.wobble) * 8;
+      const y = s.y * h;
+      ctx.beginPath();
+      ctx.arc(x, y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(96, 78, 42, ${alpha})`;
+      ctx.fill();
+    }
+  }
+
+  /**
+   * Máy lọc treo góc phải, vẽ trên mặt kính (đè lên cá).
+   * Chưa mua: đèn tắt, không bọt. Đang chạy: đèn xanh và bọt.
+   * @param {{ hasFilter?: boolean, padLife?: number }} water
+   */
+  drawFilter(ctx, w, h, water = {}) {
+    const owned = !!water.hasFilter;
+    const pad = owned ? clampPct(water.padLife ?? 0) : 100;
+    const running = owned && pad > 0;
+    const boxH = Math.round(Math.max(112, Math.min(168, h * 0.42)));
+    const boxW = Math.round(boxH * 0.7);
+    // Tránh góc bo của khung bể cắt mất nắp máy
+    const x = w - boxW - 36;
+    const y = 26;
+    paintFilterUnit(ctx, x, y, boxW, boxH, pad, running, this.t, owned);
   }
 
   drawSeaweed(ctx, x, h, heightScale, color, t) {
@@ -170,4 +227,173 @@ export class Tank {
     ctx.fillStyle = "rgba(255,255,255,0.12)";
     ctx.fill();
   }
+}
+
+/**
+ * Hình máy lọc cho cửa hàng. Chưa mua thì vẽ máy đang chạy để thấy rõ.
+ * @param {HTMLCanvasElement | null} canvas
+ * @param {{ hasFilter?: boolean, padLife?: number }} water
+ */
+export function paintFilterPreview(canvas, water = {}) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  const owned = !!water.hasFilter;
+  const pad = owned ? clampPct(water.padLife ?? 0) : 100;
+  const running = owned ? pad > 0 : true;
+  ctx.clearRect(0, 0, w, h);
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, "#8fd4ee");
+  g.addColorStop(1, "#2a8cb4");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  const boxH = h * 0.7;
+  const boxW = boxH * 0.7;
+  paintFilterUnit(
+    ctx,
+    w * 0.46 - boxW * 0.15,
+    h * 0.14,
+    boxW,
+    boxH,
+    pad,
+    running,
+    performance.now() / 1000,
+    owned || running
+  );
+}
+
+function clampPct(n) {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return 100;
+  return Math.max(0, Math.min(100, v));
+}
+
+function mixHex(a, b, t) {
+  const k = Math.max(0, Math.min(1, t));
+  const pa = hexRgb(a);
+  const pb = hexRgb(b);
+  const c = pa.map((v, i) => Math.round(v + (pb[i] - v) * k));
+  return `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+}
+
+function hexRgb(hex) {
+  const h = hex.replace("#", "");
+  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+}
+
+/**
+ * @param {boolean} owned Chưa mua thì đèn xám. Đã mua mà hết bông thì đèn đỏ.
+ */
+function paintFilterUnit(ctx, x, y, boxW, boxH, pad, running, t, owned) {
+  const wear = 1 - clampPct(pad) / 100;
+  const tubeW = Math.max(14, boxW * 0.2);
+  const tubeX = x + boxW * 0.24;
+  const tubeTop = y + boxH * 0.72;
+  const tubeLen = boxH * 0.46;
+  const nozzleH = Math.max(12, boxH * 0.11);
+  const nozzleY = y + boxH * 0.4;
+
+  ctx.save();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  roundRect(ctx, tubeX, tubeTop, tubeW, tubeLen, tubeW / 2);
+  ctx.fillStyle = "#d7f3fb";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#1a4d66";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(tubeX + tubeW / 2, tubeTop + tubeLen, tubeW * 0.72, 0, Math.PI * 2);
+  ctx.fillStyle = "#7dcec4";
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(tubeX + tubeW / 2, tubeTop + tubeLen, tubeW * 0.34, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(255,255,255,0.7)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  roundRect(ctx, x - boxW * 0.2, nozzleY, boxW * 0.28, nozzleH, nozzleH / 2);
+  ctx.fillStyle = "#c5e7f6";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#1a4d66";
+  ctx.stroke();
+
+  if (running) {
+    for (let i = 0; i < 6; i++) {
+      const p = (t * 0.5 + i * 0.16) % 1;
+      const bx = x - boxW * 0.16 + Math.sin(t * 2.1 + i) * 7;
+      const by = nozzleY - p * (boxH * 0.72);
+      const r = 4 + (i % 3) * 2.4;
+      ctx.beginPath();
+      ctx.arc(bx, by, r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${0.4 + (1 - p) * 0.45})`;
+      ctx.fill();
+      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.stroke();
+    }
+  }
+
+  roundRect(ctx, x, y, boxW, boxH, 18);
+  ctx.fillStyle = "#f7fcff";
+  ctx.fill();
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = "#1a4d66";
+  ctx.stroke();
+
+  const wx = x + boxW * 0.14;
+  const wy = y + boxH * 0.24;
+  const ww = boxW * 0.72;
+  const wh = boxH * 0.58;
+  roundRect(ctx, wx, wy, ww, wh, 12);
+  ctx.fillStyle = mixHex("#f8e7c2", "#5c3818", owned ? wear : 0);
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#1a4d66";
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(255,255,255,0.45)";
+  ctx.lineWidth = 3;
+  for (let i = 1; i <= 3; i++) {
+    const ly = wy + (wh * i) / 4;
+    ctx.beginPath();
+    ctx.moveTo(wx + 8, ly);
+    ctx.lineTo(wx + ww - 8, ly);
+    ctx.stroke();
+  }
+
+  const capH = boxH * 0.16;
+  const capY = y - capH * 0.55;
+  roundRect(ctx, x + 8, capY, boxW - 16, capH, 8);
+  ctx.fillStyle = "#2f86b0";
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#1a4d66";
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(x + boxW - boxW * 0.24, capY + capH / 2, Math.max(7, boxW * 0.09), 0, Math.PI * 2);
+  if (!owned) ctx.fillStyle = "#c5d0d6";
+  else ctx.fillStyle = running ? "#3dcc7a" : "#e25b5b";
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#14384c";
+  ctx.stroke();
+  ctx.restore();
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
 }

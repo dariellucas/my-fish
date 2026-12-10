@@ -72,6 +72,14 @@ export const DEFAULT_STATE = {
   mood: 78,
   growth: 0.55, // 0.35..1.2 visual plump/size factor from feeding
   coins: 25,
+  /** Độ sạch nước 0–100. Bể cũ thiếu field được coi là sạch. */
+  cleanliness: 100,
+  /** Đã mua máy lọc (gắn sẵn, mua một lần). */
+  hasFilter: false,
+  /** Bông đang lắp, 0–100. 0 = máy ngừng lọc. */
+  padLife: 0,
+  /** Bông lọc dự trữ trong kho. */
+  filterPads: 0,
   completedJobs: [],
   /** { [typeId]: count } đồ trang trí trong kho */
   inventory: {},
@@ -283,6 +291,22 @@ export const MAX_PLACED_DECOR = 15;
 
 /** Hunger drain per second while app open (~4x chậm hơn trước → cá no lâu hơn) */
 export const HUNGER_DRAIN = 0.08;
+/**
+ * Nước đục khi không có máy đang chạy.
+ * 0.1 điểm/giây → từ 100 về 0 khoảng 17 phút (chỉ khi game đang mở).
+ */
+export const WATER_DIRT_PER_SEC = 0.1;
+/** Máy đang lọc: độ sạch hồi rồi giữ ở 100. */
+export const WATER_CLEAN_PER_SEC = 0.4;
+/** Bông hao khi máy đang lọc. 0.035 điểm/giây → một bông khoảng 48 phút. */
+export const PAD_WEAR_PER_SEC = 0.035;
+/** Dưới mức này: nước bẩn, cá than, mood bị kéo xuống. */
+export const WATER_DIRTY_AT = 40;
+/** Lần đầu xuống dưới mức này (chưa có máy): hint mua máy lọc. */
+export const WATER_MURKY_HINT_AT = 70;
+/** Mood cao hơn mức này bị kéo xuống khi nước bẩn. */
+export const DIRTY_WATER_MOOD_TARGET = 50;
+export const DIRTY_WATER_MOOD_PULL = 0.12;
 /** Mood drain per second khi mới thôi chơi (chậm) */
 export const MOOD_DRAIN = 0.05;
 
@@ -341,6 +365,10 @@ export function getEmotion(mood) {
 
 /** Economy */
 export const FEED_COST = 10;
+/** Máy lọc nước, mua một lần, kèm bông mới. */
+export const FILTER_COST = 50;
+/** Một bông lọc thay thế. */
+export const FILTER_PAD_COST = 18;
 export const JOB_REWARDS = {
   math: 15,
   quiz: 18,
@@ -373,4 +401,8 @@ export const DIALOGUE = {
   tankFull: ["Bể đông rồi!", "Hết chỗ mất rồi~"],
   babies: ["Có cá con kìa!", "Đẻ rồi nè!", "Bé xíu quá!", "Đàn con đây rồi!"],
   babyFree: ["Tự bơi được rồi!", "Lớn rồi nha!", "Con đi chơi đây!"],
+  dirtyWater: ["Nước đục quá...", "Lọc nước đi!", "Mình khó thở...", "Nước bẩn rồi..."],
+  padSpent: ["Bông lọc bẩn rồi!", "Máy ngừng lọc...", "Thay bông đi!"],
+  filterOn: ["Máy lọc chạy rồi~", "Nước sắp trong!", "Sạch sẽ nào~"],
+  padFresh: ["Bông mới rồi!", "Lọc tiếp nào~", "Thơm nước quá!"],
 };

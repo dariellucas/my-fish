@@ -1,7 +1,7 @@
 # My Fish — Kinh tế & Job
 
 > Cập nhật khi đổi giá xu, thưởng job, hoặc nội dung bài.  
-> Lần rà soát gần nhất: 2026-12-09 (thêm đồ trang trí đáy biển)  
+> Lần rà soát gần nhất: 2026-12-10 (máy lọc nước và bông lọc)  
 > Nguồn số: [`js/config.js`](../js/config.js), [`js/jobs.js`](../js/jobs.js)
 
 ## Xu
@@ -16,6 +16,8 @@
 |----------|----|
 | Xu lúc tạo cá / mặc định | **25** |
 | Mỗi lần Cho ăn | **-10** |
+| Mua máy lọc nước (một lần, kèm bông mới) | **-50** |
+| Mua một bông lọc | **-18** |
 | Job toán (`math`) | **+15** |
 | Job đố vui / đoán từ (`quiz`) | **+18** |
 | Job dịch Việt → Anh (`translate`) | **+20** |
@@ -40,6 +42,8 @@
 Hằng số:
 
 - `FEED_COST = 10`
+- `FILTER_COST = 50`
+- `FILTER_PAD_COST = 18`
 - `JOB_REWARDS = { math: 15, quiz: 18, translate: 20 }`
 - `DEFAULT_STATE.coins = 25`
 - `DECORATIONS[].price` — giá từng món trang trí
@@ -51,6 +55,16 @@ Hằng số:
 2. **Mua** trừ xu (`Game.spendCoins` / `buyDecoration`) → cộng vào `state.inventory`
 3. **Sắp đặt**: chọn món trong kho → đặt / kéo trên canvas; **Nhặt lại** trả về kho
 4. Lưu `inventory` + `placedDecor` cùng save cá (`localStorage`)
+
+## Lọc nước
+
+1. Nút **Lọc nước** → modal độ sạch, trạng thái máy, kho bông
+2. **Mua máy · 50 xu** (`Game.buyFilter`): một lần, gắn sẵn, bông đang dùng = 100%. Chưa có máy thì không mua được bông
+3. **Mua bông · 18 xu** (`Game.buyFilterPad`) cộng vào `filterPads`
+4. **Thay bông** (`Game.replaceFilterPad`) khi đã có máy, còn bông trong kho, và bông đang dùng chưa đầy
+5. Thiếu xu → nút mua **disabled**; nếu vẫn gọi mua thì `spendCoins` thoại hết xu + hint “Cần … xu”
+
+Máy làm sạch khoảng 48 phút mỗi bông (khi game đang mở). Không có máy hoặc bông hết thì nước đục khoảng 17 phút từ sạch đến hết. Xem [GAME.md](GAME.md).
 
 ## Cho ăn & hết tiền
 

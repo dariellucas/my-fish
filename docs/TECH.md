@@ -1,7 +1,7 @@
 # My Fish — Kỹ thuật
 
 > Cập nhật khi đổi stack, cấu trúc file, hoặc cách lưu dữ liệu.  
-> Lần rà soát gần nhất: 2026-12-08
+> Lần rà soát gần nhất: 2026-12-10 (state lọc nước)
 
 ## Stack
 
@@ -56,12 +56,12 @@ Fish-app/
 1. `update(dt)` — đói/tâm trạng, thức ăn, eating, fetch, fish, speech
 2. `draw(t)` — tank → food → sparks → ball → fish → speech bubble
 
-Đói/tâm trạng **chỉ** tick khi tab đang mở (không trừ theo thời gian thật khi đóng app).
+Đói, tâm trạng, độ sạch nước và độ hao bông lọc **chỉ** tick khi tab đang mở (không trừ theo thời gian thật khi đóng app).
 
 ## Persist
 
 - Key: `my-fish-v1`
-- Load: [`js/storage.js`](../js/storage.js) — merge `DEFAULT_STATE`, clamp hunger/mood/growth, mặc định `coins` / `completedJobs` nếu thiếu (migrate save cũ)
+- Load: [`js/storage.js`](../js/storage.js) — merge `DEFAULT_STATE`, clamp hunger/mood/growth/`cleanliness`/`padLife`, mặc định `coins` / `completedJobs` / `hasFilter: false` / `filterPads: 0` nếu thiếu (bể cũ bắt đầu nước sạch, chưa có máy)
 
 ## Ghi chú iPad
 

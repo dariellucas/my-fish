@@ -1,4 +1,4 @@
-import { SPECIES, COLORS, DEFAULT_STATE, DECORATIONS, getDecoration, MAX_FISH, getSpecies, fishPrice } from "./config.js";
+import { SPECIES, COLORS, DEFAULT_STATE, DECORATIONS, getDecoration, MAX_FISH, getSpecies, fishPrice, FILTER_COST, FILTER_PAD_COST, WATER_DIRTY_AT, WATER_MURKY_HINT_AT } from "./config.js";
 import { loadState, saveState, clearState } from "./storage.js";
 import { Game } from "./game.js";
 import {
@@ -10,6 +10,7 @@ import {
 } from "./jobs.js";
 import { ensureJobsLoaded, getJobPool } from "./jobs-remote.js";
 import { paintDecorationThumb } from "./decorations.js";
+import { paintFilterPreview } from "./tank.js";
 import { bindSoundButtons, playSfx } from "./audio.js";
 import {
   buildSpeciesPicks,
@@ -18,6 +19,7 @@ import {
   syncFeedLabel,
   showScreen,
   startPreviewLoop,
+  paintWaterBar,
 } from "./ui.js";
 
 const draft = {
@@ -43,6 +45,8 @@ let setupWired = false;
 function metersFromGame(state) {
   refreshMeters(state, { feeding: !!game?.feeding });
   syncIdentity(state);
+  const filterModal = document.getElementById("filter-modal");
+  if (filterModal && !filterModal.classList.contains("hidden")) renderFilterShop(state);
 }
 
 function setUiPaused(paused) {
@@ -177,6 +181,7 @@ function wirePlayControls(state) {
       closeWorkModal();
       closeDecorModal();
       closeFishShop();
+      closeFilterShop();
       exitArrangeMode();
       game.enterPlayMode();
       btnPlay.classList.add("active");
@@ -192,6 +197,7 @@ function wirePlayControls(state) {
     exitArrangeMode();
     closeDecorModal();
     closeFishShop();
+    closeFilterShop();
     openWorkBoard(state);
   };
 
@@ -204,6 +210,7 @@ function wirePlayControls(state) {
     closeCustomize();
     closeWorkModal();
     closeFishShop();
+    closeFilterShop();
     openDecorModal(state);
   };
 
@@ -211,11 +218,17 @@ function wirePlayControls(state) {
     exitArrangeMode();
     closeDecorModal();
     closeFishShop();
+    closeFilterShop();
     openCustomize(state);
   };
   btnBuy.onclick = () => {
     if (!game) return;
     openFishShop(game.state);
+  };
+  const btnFilter = document.getElementById("btn-filter");
+  btnFilter.onclick = () => {
+    if (!game) return;
+    openFilterShop(game.state);
   };
   btnClose.onclick = () => closeCustomize();
   btnNewFish.onclick = () => confirmNewFish();
@@ -361,6 +374,27 @@ function wirePlayControls(state) {
       openWorkBoard(game.state);
     };
     document.getElementById("btn-buy-fish-confirm").onclick = () => confirmBuyFish();
+    document.getElementById("btn-close-filter").onclick = () => closeFilterShop();
+    document.getElementById("btn-filter-earn").onclick = () => {
+      if (!game) return;
+      closeFilterShop();
+      openWorkBoard(game.state);
+    };
+    document.getElementById("btn-buy-filter").onclick = () => {
+      if (!game) return;
+      game.buyFilter();
+      metersFromGame(game.state);
+    };
+    document.getElementById("btn-buy-pad").onclick = () => {
+      if (!game) return;
+      game.buyFilterPad();
+      metersFromGame(game.state);
+    };
+    document.getElementById("btn-replace-pad").onclick = () => {
+      if (!game) return;
+      game.replaceFilterPad();
+      metersFromGame(game.state);
+    };
     document.getElementById("fish-shop-name").addEventListener("keydown", (e) => {
       if (e.key === "Enter") confirmBuyFish();
     });
@@ -418,6 +452,7 @@ function confirmNewFish() {
   closeWorkModal();
   closeDecorModal();
   closeFishShop();
+  closeFilterShop();
   exitArrangeMode();
   if (game) {
     game.stop();
@@ -677,6 +712,7 @@ function openFishShop(state) {
   closeCustomize();
   closeDecorModal();
   closeWorkModal();
+  closeFilterShop();
   document.getElementById("fish-shop-modal").classList.remove("hidden");
   setUiPaused(true);
 
@@ -701,6 +737,97 @@ function closeFishShop() {
     stopFishShopPreview = null;
   }
   if (!game?.decorateMode) setUiPaused(false);
+}
+
+function waterWord(cleanliness) {
+  const c = Number(cleanliness ?? 100);
+  if (c >= WATER_MURKY_HINT_AT) return "Nước sạch";
+  if (c >= WATER_DIRTY_AT) return "Nước hơi đục";
+  return "Nước bẩn";
+}
+
+function openFilterShop(state) {
+  if (!state) return;
+  if (game?.playMode) {
+    game.exitPlayMode();
+    resetPlayBallButton();
+  }
+  exitArrangeMode();
+  closeCustomize();
+  closeDecorModal();
+  closeWorkModal();
+  closeFishShop();
+  document.getElementById("filter-modal").classList.remove("hidden");
+  setUiPaused(true);
+  renderFilterShop(state);
+}
+
+function closeFilterShop() {
+  document.getElementById("filter-modal")?.classList.add("hidden");
+  if (!game?.decorateMode) setUiPaused(false);
+}
+
+function renderFilterShop(state) {
+  if (!state) return;
+  const coins = Math.max(0, Math.floor(state.coins ?? 0));
+  const clean = Math.max(0, Math.min(100, Number(state.cleanliness ?? 100) || 0));
+  const hasFilter = !!state.hasFilter;
+  const pad = Math.max(0, Math.min(100, Number(state.padLife) || 0));
+  const stock = Math.max(0, Math.floor(state.filterPads || 0));
+
+  const coinsEl = document.getElementById("filter-coins");
+  if (coinsEl) coinsEl.textContent = `Bạn có ${coins} xu`;
+  const label = document.getElementById("filter-clean-label");
+  if (label) label.textContent = waterWord(clean);
+  paintWaterBar(document.getElementById("filter-clean-bar"), clean);
+  paintFilterPreview(document.getElementById("filter-preview"), {
+    hasFilter,
+    padLife: pad,
+  });
+
+  const status = document.getElementById("filter-status");
+  if (status) {
+    if (!hasFilter) status.textContent = "Chưa có máy lọc. Nước sẽ đục dần.";
+    else if (pad <= 0) status.textContent = "Bông lọc bẩn — máy ngừng lọc.";
+    else status.textContent = `Đang lọc · bông còn ${pad >= 100 ? 100 : Math.floor(pad)}%`;
+  }
+  const stockEl = document.getElementById("filter-stock");
+  if (stockEl) stockEl.textContent = `Kho: ${stock} bông`;
+
+  const buyMachine = document.getElementById("btn-buy-filter");
+  if (buyMachine) {
+    if (hasFilter) {
+      buyMachine.disabled = true;
+      buyMachine.textContent = "Đã có máy lọc";
+      buyMachine.title = "";
+    } else {
+      const broke = coins < FILTER_COST;
+      buyMachine.disabled = broke;
+      buyMachine.textContent = broke ? `Cần ${FILTER_COST} xu` : `Mua máy · ${FILTER_COST} xu`;
+      buyMachine.title = broke ? `Cần ${FILTER_COST} xu` : "";
+    }
+  }
+
+  const buyPad = document.getElementById("btn-buy-pad");
+  if (buyPad) {
+    const broke = coins < FILTER_PAD_COST;
+    buyPad.disabled = !hasFilter || broke;
+    buyPad.textContent = `Mua bông · ${FILTER_PAD_COST} xu`;
+    if (!hasFilter) buyPad.title = "Cần mua máy lọc trước";
+    else if (broke) buyPad.title = `Cần ${FILTER_PAD_COST} xu`;
+    else buyPad.title = "";
+  }
+
+  const replace = document.getElementById("btn-replace-pad");
+  if (replace) {
+    const full = pad >= 100;
+    replace.disabled = !hasFilter || stock < 1 || full;
+    replace.textContent = stock > 0 ? `Thay bông · còn ${stock}` : "Thay bông";
+    if (!hasFilter) replace.title = "Cần mua máy lọc trước";
+    else if (stock < 1) replace.title = "Hết bông lọc trong kho";
+    else if (full) replace.title = "Bông lọc vẫn còn mới";
+    else replace.title = "";
+  }
 }
 
 function renderFishShop(state) {

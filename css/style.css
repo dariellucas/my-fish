@@ -337,6 +337,18 @@ html, body {
   background: linear-gradient(90deg, #ffe08a, #ffb347);
 }
 
+.meter-fill.water {
+  background: linear-gradient(90deg, #7ed8ea, #3ec6e0);
+}
+
+.meter-fill.water.murky {
+  background: linear-gradient(90deg, #c6b15a, #8a9a48);
+}
+
+.meter-fill.water.dirty {
+  background: linear-gradient(90deg, #8a7040, #5c6a32);
+}
+
 .stage-wrap {
   position: relative;
   flex: 1;
@@ -399,10 +411,27 @@ html, body {
   grid-template-columns: 1fr 1fr 1fr 1fr;
 }
 
+.actions.actions-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.actions.actions-5 .btn.action {
+  font-size: 0.98rem;
+  padding: 12px 6px;
+  gap: 4px;
+}
+
 @media (max-width: 720px) {
   .actions.actions-3,
-  .actions.actions-4 {
+  .actions.actions-4,
+  .actions.actions-5 {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .actions.actions-5 .btn.action {
+    font-size: 1.05rem;
+    padding: 14px 10px;
+    gap: 8px;
   }
 
   .actions.actions-3 #btn-work {
@@ -837,6 +866,32 @@ html, body {
   margin-top: 0;
 }
 
+.filter-card {
+  gap: 10px;
+}
+
+#filter-preview {
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+  display: block;
+}
+
+.filter-track {
+  height: 14px;
+}
+
+.filter-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filter-actions .btn.primary,
+.filter-card .decor-earn {
+  margin-top: 0;
+}
+
 .fish-shop-footer {
   display: flex;
   flex-direction: column;
@@ -879,7 +934,12 @@ html, body {
   }
 
   .meter {
-    min-width: 140px;
+    min-width: 0;
+    flex: 1 1 96px;
+  }
+
+  .actions.actions-5 {
+    max-width: 720px;
   }
 
   .actions {

@@ -61,6 +61,11 @@
             <span class="meter-label">No</span>
             <div class="meter-track"><div id="hunger-bar" class="meter-fill hunger"></div></div>
           </div>
+          <div class="meter" title="Độ sạch nước">
+            <span class="meter-icon" aria-hidden="true">💧</span>
+            <span class="meter-label">Nước</span>
+            <div class="meter-track"><div id="water-bar" class="meter-fill water"></div></div>
+          </div>
           <div class="meter" title="Tâm trạng">
             <span class="meter-icon" aria-hidden="true">💛</span>
             <span class="meter-label">Tâm trạng</span>
@@ -84,7 +89,7 @@
         <p id="hint" class="hint"></p>
       </div>
 
-      <nav class="actions actions-4">
+      <nav class="actions actions-5">
         <button id="btn-feed" class="btn action" type="button">
           <span class="action-emoji" aria-hidden="true">🍽</span>
           <span id="feed-label">Cho ăn · 10 xu</span>
@@ -100,6 +105,10 @@
         <button id="btn-buy-fish" class="btn action" type="button">
           <span class="action-emoji" aria-hidden="true">🐟</span>
           Mua cá
+        </button>
+        <button id="btn-filter" class="btn action" type="button">
+          <span class="action-emoji" aria-hidden="true">💧</span>
+          Lọc nước
         </button>
       </nav>
 
@@ -193,6 +202,28 @@
           <button id="btn-buy-fish-confirm" class="btn primary" type="button">Mua · 30 xu</button>
           <button id="btn-fish-shop-earn" class="btn ghost dark decor-earn" type="button">Đi làm để có thêm xu</button>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal lọc nước -->
+    <div id="filter-modal" class="modal hidden" role="dialog" aria-labelledby="filter-title">
+      <div class="modal-card filter-card">
+        <div class="work-header">
+          <h2 id="filter-title">Lọc nước</h2>
+          <button id="btn-close-filter" class="btn ghost dark" type="button">Đóng</button>
+        </div>
+        <canvas id="filter-preview" width="320" height="150" aria-hidden="true"></canvas>
+        <p id="filter-coins" class="decor-coins-line">Bạn có 0 xu</p>
+        <p id="filter-clean-label" class="work-sub">Nước sạch</p>
+        <div class="meter-track filter-track"><div id="filter-clean-bar" class="meter-fill water"></div></div>
+        <p id="filter-status" class="work-sub">Chưa có máy lọc</p>
+        <p id="filter-stock" class="decor-coins-line">Kho: 0 bông</p>
+        <div class="filter-actions">
+          <button id="btn-buy-filter" class="btn primary" type="button">Mua máy · 50 xu</button>
+          <button id="btn-buy-pad" class="btn primary" type="button">Mua bông · 18 xu</button>
+          <button id="btn-replace-pad" class="btn ghost dark" type="button">Thay bông</button>
+        </div>
+        <button id="btn-filter-earn" class="btn ghost dark decor-earn" type="button">Đi làm để có thêm xu</button>
       </div>
     </div>
 

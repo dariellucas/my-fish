@@ -1,4 +1,12 @@
-import { SPECIES, COLORS, getEmotion, EMOTION_LABELS, FEED_COST } from "./config.js";
+import {
+  SPECIES,
+  COLORS,
+  getEmotion,
+  EMOTION_LABELS,
+  FEED_COST,
+  WATER_DIRTY_AT,
+  WATER_MURKY_HINT_AT,
+} from "./config.js";
 import { drawFishPreview } from "./fish.js";
 
 export function buildSpeciesPicks(container, selectedId, onPick) {
@@ -51,6 +59,15 @@ export function refreshFeedButton(state, opts = {}) {
   else btn.title = "";
 }
 
+/** Thanh nước: xanh khi sạch, ngả đục khi bẩn. */
+export function paintWaterBar(el, cleanliness) {
+  if (!el) return;
+  const c = Math.max(0, Math.min(100, Number(cleanliness ?? 100) || 0));
+  el.style.width = `${Math.round(c)}%`;
+  el.classList.toggle("murky", c < WATER_MURKY_HINT_AT && c >= WATER_DIRTY_AT);
+  el.classList.toggle("dirty", c < WATER_DIRTY_AT);
+}
+
 export function refreshMeters(state, opts = {}) {
   const hunger = document.getElementById("hunger-bar");
   const mood = document.getElementById("mood-bar");
@@ -58,6 +75,7 @@ export function refreshMeters(state, opts = {}) {
   const emotionEl = document.getElementById("emotion-label");
   if (hunger) hunger.style.width = `${Math.round(state.hunger)}%`;
   if (mood) mood.style.width = `${Math.round(state.mood)}%`;
+  paintWaterBar(document.getElementById("water-bar"), state.cleanliness);
   if (coins) coins.textContent = `${Math.max(0, Math.floor(state.coins ?? 0))} xu`;
   if (emotionEl) {
     const emotion = getEmotion(state.mood);
