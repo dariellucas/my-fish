@@ -92,26 +92,47 @@ export const DEFAULT_STATE = {
   companions: [],
   /** { [speciesId]: timestamp lần đẻ gần nhất } */
   breedAt: {},
+  /**
+   * { [speciesId]: giây đã chờ đẻ khi đủ điều kiện }
+   * Lưu cùng cá để tải lại trang không mất thời gian đã chờ.
+   */
+  pairWait: {},
+  /** 0–2: câu gợi ý lần đầu. 3: đã xem xong. Save cũ không có field = đã chơi. */
+  coachStep: 0,
 };
 
 /** Số cá tối đa trong bể, kể cả cá tạo lúc đầu và cá con */
 export const MAX_FISH = 11;
 
-/** Hai cá trưởng thành cùng loài ở cạnh nhau bao lâu thì đẻ */
-export const BREED_DELAY_SEC = 60;
-/** Nghỉ giữa hai lần đẻ của cùng một loài */
-export const BREED_COOLDOWN_SEC = 540;
+/**
+ * Lần đầu đẻ: giây game đang mở, khi đã có hai cá lớn cùng loài,
+ * độ no trên BREED_HUNGER_MIN và nước sạch hơn BREED_CLEAN_MIN.
+ */
+export const BREED_DELAY_SEC = 8 * 60;
+/**
+ * Những lần sau, khi đã hết BREED_COOLDOWN_SEC: thêm vài phút chơi rồi mới đẻ.
+ * Tắt máy lúc hết giờ nghỉ thì không nở sẵn.
+ */
+export const BREED_RETURN_DELAY_SEC = 3 * 60;
+/** Giờ thật giữa hai lần đẻ của cùng một loài (2 giờ). */
+export const BREED_COOLDOWN_SEC = 2 * 60 * 60;
+/** Độ no phải cao hơn mức này thì giờ chờ đẻ mới chạy. */
+export const BREED_HUNGER_MIN = 40;
+/** Nước phải sạch hơn mức này thì giờ chờ đẻ mới chạy. */
+export const BREED_CLEAN_MIN = 50;
+/** Số món đã đặt trên cát để bể được tính là có nhà. */
+export const BREED_HOME_MIN = 2;
 /** Số cá con mỗi lần đẻ, cắt theo chỗ trống trong bể */
-export const BROOD_SIZE = 3;
+export const BROOD_SIZE = 1;
 /** Tỉ lệ kích thước lúc mới đẻ so với bố mẹ */
 export const BABY_START_SIZE = 0.1;
 /** Đủ tỉ lệ này thì tự bơi, không còn bám bố mẹ */
 export const BABY_FREE_SIZE = 0.5;
 /**
  * Tỉ lệ lớn thêm mỗi giây khi game đang mở.
- * 0.1 → 0.5 khoảng 12 phút, tới 1.0 khoảng 28 phút.
+ * 0.1 → 0.5 khoảng 33 phút, tới 1.0 khoảng 75 phút.
  */
-export const BABY_GROW_PER_SEC = 0.00053;
+export const BABY_GROW_PER_SEC = 0.0002;
 
 /** @returns {typeof SPECIES[number] | undefined} */
 export function getSpecies(id) {
@@ -326,10 +347,10 @@ export const EMOTION_THRESHOLDS = {
  * vui → bình thường → buồn
  */
 export const PLAY_NEGLECT = {
-  /** Sau khoảng này mood kéo về vùng bình thường */
-  toNormalSec: 45,
-  /** Sau khoảng này mood kéo về vùng buồn */
-  toSadSec: 100,
+  /** Sau khoảng 2 phút ngồi xem, mood kéo về vùng bình thường */
+  toNormalSec: 120,
+  /** Sau khoảng 4 phút ngồi xem, mood kéo về vùng buồn */
+  toSadSec: 240,
   /** Tốc độ kéo mood về mức mục tiêu (điểm/giây) */
   pullNormal: 0.55,
   pullSad: 0.7,
@@ -393,16 +414,71 @@ export const DIALOGUE = {
   idle: ["Bơi bơi~", "Hehe", "Nước mát quá!", "Hmm~"],
   noMoney: [
     "Hết xu rồi!",
-    "Đi làm kiếm tiền với!",
+    "Làm bài kiếm xu với!",
     "Mua đồ ăn cần xu đó...",
-    "Làm job rồi cho mình ăn nhé!",
+    "Làm một bài rồi cho mình ăn nhé!",
   ],
   newFriend: ["Có bạn mới!", "Chào bạn~", "Đông vui quá!", "Bơi cùng nhau!"],
-  tankFull: ["Bể đông rồi!", "Hết chỗ mất rồi~"],
-  babies: ["Có cá con kìa!", "Đẻ rồi nè!", "Bé xíu quá!", "Đàn con đây rồi!"],
+  tankFull: ["Bể đông rồi!", "Hết chỗ mất rồi~", "Thả một bạn về biển nhé!"],
+  needHome: ["Nhà chưa có...", "Đặt đồ lên cát đi~", "Cần một cái nhà..."],
+  release: ["Tạm biệt nha!", "Bơi ra biển rồi~", "Đi vui vẻ nhé!"],
+  nesting: ["Bố mẹ đang ở bên nhau...", "Sắp có bé rồi~", "Đợi một chút nhé..."],
+  babies: ["Có cá con kìa!", "Đẻ rồi nè!", "Bé xíu quá!", "Một bé mới!"],
   babyFree: ["Tự bơi được rồi!", "Lớn rồi nha!", "Con đi chơi đây!"],
   dirtyWater: ["Nước đục quá...", "Lọc nước đi!", "Mình khó thở...", "Nước bẩn rồi..."],
-  padSpent: ["Bông lọc bẩn rồi!", "Máy ngừng lọc...", "Thay bông đi!"],
+  sneeze: ["Hắt xì!", "Hắt... xì!", "Á... xì!"],
+  padSpent: ["Miếng lọc bẩn rồi!", "Máy ngừng lọc...", "Thay miếng lọc đi!"],
   filterOn: ["Máy lọc chạy rồi~", "Nước sắp trong!", "Sạch sẽ nào~"],
-  padFresh: ["Bông mới rồi!", "Lọc tiếp nào~", "Thơm nước quá!"],
+  padFresh: ["Miếng lọc mới rồi!", "Lọc tiếp nào~", "Thơm nước quá!"],
 };
+
+/**
+ * Thử thách xác nhận chơi lại từ đầu (toán hoặc dịch Anh→Việt).
+ * answers: danh sách đáp án chấp nhận (đã lowercase khi so khớp).
+ */
+export const RESET_CHALLENGES = [
+  { kind: "math", prompt: "7 + 5 = ?", answers: ["12"] },
+  { kind: "math", prompt: "9 + 6 = ?", answers: ["15"] },
+  { kind: "math", prompt: "12 − 4 = ?", answers: ["8"] },
+  { kind: "math", prompt: "8 × 3 = ?", answers: ["24"] },
+  { kind: "math", prompt: "20 − 7 = ?", answers: ["13"] },
+  { kind: "math", prompt: "4 × 5 = ?", answers: ["20"] },
+  { kind: "math", prompt: "15 + 8 = ?", answers: ["23"] },
+  { kind: "math", prompt: "18 − 9 = ?", answers: ["9"] },
+  {
+    kind: "translate",
+    prompt: 'Dịch sang tiếng Việt: "fish"',
+    answers: ["cá", "con cá"],
+  },
+  {
+    kind: "translate",
+    prompt: 'Dịch sang tiếng Việt: "water"',
+    answers: ["nước"],
+  },
+  {
+    kind: "translate",
+    prompt: 'Dịch sang tiếng Việt: "ball"',
+    answers: ["bóng", "quả bóng", "trái bóng"],
+  },
+  {
+    kind: "translate",
+    prompt: 'Dịch sang tiếng Việt: "happy"',
+    answers: ["vui", "hạnh phúc", "vui vẻ"],
+  },
+  {
+    kind: "translate",
+    prompt: 'Dịch sang tiếng Việt: "food"',
+    answers: ["thức ăn", "đồ ăn", "ăn"],
+  },
+  {
+    kind: "translate",
+    prompt: 'Dịch sang tiếng Việt: "friend"',
+    answers: ["bạn", "bạn bè", "người bạn"],
+  },
+];
+
+/** @returns {typeof RESET_CHALLENGES[number]} */
+export function pickResetChallenge() {
+  const i = Math.floor(Math.random() * RESET_CHALLENGES.length);
+  return RESET_CHALLENGES[i];
+}

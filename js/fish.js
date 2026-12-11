@@ -22,6 +22,8 @@ export class Fish {
     this.wiggleBoost = 0;
     /** Seconds left in chomp animation (mouth open → close) */
     this.chompT = 0;
+    /** Seconds left in a sneeze (dirty water) */
+    this.sneezeT = 0;
     /** Resting / nằm im khi đói */
     this.restT = 0;
     this.wanderTx = null;
@@ -40,8 +42,8 @@ export class Fish {
     const tall = sp.tall ?? 1;
     return {
       scale,
-      bodyW: 39 * sp.body * scale,
-      bodyH: 21 * tall * scale * hungerH,
+      bodyW: 78 * sp.body * scale,
+      bodyH: 42 * tall * scale * hungerH,
       eyeMul: sp.eye ?? 1,
       finMul: sp.fin ?? 1,
       shape: sp.shape || "goldfish",
@@ -114,6 +116,18 @@ export class Fish {
     return getEmotion(this.state.mood);
   }
 
+  /** Hắt xì: nhắm mắt, há miệng, giật lùi. */
+  sneeze() {
+    if (this.sneezeT > 0) return false;
+    this.sneezeT = 0.7;
+    this.blink = 0.4;
+    this.chompT = 0.28;
+    this.wiggleBoost = Math.max(this.wiggleBoost, 3);
+    this.vx -= this.facing * 86;
+    this.vy -= 18;
+    return true;
+  }
+
   setTarget(x, y, mode = "seek") {
     this.targetX = x;
     this.targetY = y;
@@ -139,6 +153,10 @@ export class Fish {
     }
     if (this.blink > 0) this.blink = Math.max(0, this.blink - dt);
     if (this.chompT > 0) this.chompT = Math.max(0, this.chompT - dt);
+    if (this.sneezeT > 0) {
+      this.sneezeT = Math.max(0, this.sneezeT - dt);
+      this.blink = Math.max(this.blink, 0.08);
+    }
     if (this.restT > 0) this.restT = Math.max(0, this.restT - dt);
 
     // No + vui: nhanh; đói: chậm
@@ -172,14 +190,13 @@ export class Fish {
     this.y += this.vy * dt;
 
     // Phạm vi bơi: vui/no → gần mép hơn; đói → thu hẹp quanh giữa
-    const roam = this.isLively ? 0.08 : this.isSluggish ? 0.28 : 0.16;
-    const padX = Math.max(40, bounds.w * roam);
-    const padY = Math.max(40, bounds.h * roam);
+    const padX = Math.max(40, bounds.w * 0.05);
+    const padY = Math.max(36, bounds.h * 0.06);
     if (this.x < padX) {
       this.x = padX;
       this.vx = Math.abs(this.vx) * 0.75;
     }
-    if (this.x > bounds.w - padX) {
+    if (!this.departing && this.x > bounds.w - padX) {
       this.x = bounds.w - padX;
       this.vx = -Math.abs(this.vx) * 0.75;
     }
@@ -187,8 +204,9 @@ export class Fish {
       this.y = padY;
       this.vy = Math.abs(this.vy) * 0.75;
     }
-    if (this.y > bounds.h - padY) {
-      this.y = bounds.h - padY;
+    const bottom = Math.max(padY, 72);
+    if (this.y > bounds.h - bottom) {
+      this.y = bounds.h - bottom;
       this.vy = -Math.abs(this.vy) * 0.75;
     }
 
@@ -206,11 +224,7 @@ export class Fish {
     if (this.restT > 0) {
       this.vx *= Math.pow(0.08, dt);
       this.vy *= Math.pow(0.08, dt);
-      // nhịp thở nhẹ
       this.vy += Math.sin(this.bob * 2) * 4 * dt;
-      // kéo về vùng giữa bể
-      this.vx += (bounds.cx - this.x) * 0.35 * dt;
-      this.vy += (bounds.cy * 1.05 - this.y) * 0.35 * dt;
       return;
     }
 
@@ -221,19 +235,18 @@ export class Fish {
       Math.hypot(this.x - this.wanderTx, this.y - this.wanderTy) < 28;
 
     if (needTarget) {
-      // Vui/no: điểm xa; đói: điểm gần giữa
-      const spread = this.isLively
-        ? 0.42
-        : this.isSluggish
-          ? 0.16
-          : 0.28;
-      this.wanderTx = bounds.cx + (Math.random() * 2 - 1) * bounds.w * spread;
-      this.wanderTy = bounds.cy + (Math.random() * 2 - 1) * bounds.h * spread * 0.85;
+      const padX = Math.max(40, bounds.w * 0.05);
+      const padY = Math.max(36, bounds.h * 0.06);
+      const bottom = Math.max(padY, 72);
+      const spanX = Math.max(24, bounds.w - padX * 2);
+      const spanY = Math.max(24, bounds.h - bottom - padY);
+      this.wanderTx = padX + Math.random() * spanX;
+      this.wanderTy = padY + Math.random() * spanY;
       this.wanderRetarget = this.isLively
-        ? 1.4 + Math.random() * 2.2
+        ? 1.6 + Math.random() * 2.2
         : this.isSluggish
-          ? 2.8 + Math.random() * 2.5
-          : 2 + Math.random() * 2;
+          ? 2.6 + Math.random() * 2.2
+          : 2 + Math.random() * 2.2;
     }
 
     const dx = this.wanderTx - this.x;
@@ -245,15 +258,6 @@ export class Fish {
     const steer = this.isLively ? 2.8 : this.isSluggish ? 1.4 : 2.1;
     this.vx += (desiredVx - this.vx) * Math.min(1, dt * steer);
     this.vy += (desiredVy - this.vy) * Math.min(1, dt * steer);
-
-    // Đói: luôn bị kéo gần giữa; vui: ít bị kéo
-    if (this.isSluggish) {
-      this.vx += (bounds.cx - this.x) * 0.55 * dt;
-      this.vy += (bounds.cy - this.y) * 0.55 * dt;
-    } else if (!this.isLively) {
-      this.vx += (bounds.cx - this.x) * 0.12 * dt;
-      this.vy += (bounds.cy - this.y) * 0.12 * dt;
-    }
 
     const speed = Math.hypot(this.vx, this.vy);
     const cap = maxSpeed * (this.isLively ? 0.95 : 0.35 + energy * 0.55);
@@ -267,13 +271,20 @@ export class Fish {
     const { bodyW, bodyH, shape } = this.bodySize();
     const und = Math.sin(this.phase) * (3 + this.energy * 4);
     const pitch = Math.atan2(this.vy, Math.abs(this.vx) + 20) * 0.35;
+    const sneeze = this.sneezeT > 0 ? Math.sin((1 - this.sneezeT / 0.7) * Math.PI) : 0;
     const pal = paletteFor(shape, this.state.color || "#ffd166");
     const flap = Math.sin(this.phase * 1.15) * (0.18 + this.energy * 0.22);
 
     ctx.save();
-    ctx.translate(this.x, this.y + Math.sin(this.bob) * (2 + this.energy * 2.4));
+    if (this.departing) {
+      ctx.globalAlpha *= Math.max(0, 1 - (this.leaveT || 0) / 2.6);
+    }
+    ctx.translate(
+      this.x - sneeze * this.facing * 8,
+      this.y + Math.sin(this.bob) * (2 + this.energy * 2.4)
+    );
     ctx.scale(this.facing, 1);
-    ctx.rotate(pitch);
+    ctx.rotate(pitch + sneeze * 0.4);
 
     ctx.save();
     ctx.translate(0, bodyH * 0.72);
@@ -306,6 +317,46 @@ export class Fish {
     }
 
     ctx.restore();
+  }
+
+  /** Bọt hắt xì vẽ trên lớp nước đục, cho vẫn nhìn thấy khi bể mờ. */
+  drawSneeze(ctx) {
+    if (this.sneezeT <= 0.28) return;
+    const { bodyW, bodyH, shape } = this.bodySize();
+    const sneeze = Math.sin((1 - this.sneezeT / 0.7) * Math.PI);
+    const pitch = Math.atan2(this.vy, Math.abs(this.vx) + 20) * 0.35;
+    const spec = SPECIES_ART[shape] || SPECIES_ART.goldfish;
+    ctx.save();
+    ctx.translate(
+      this.x - sneeze * this.facing * 8,
+      this.y + Math.sin(this.bob) * (2 + this.energy * 2.4)
+    );
+    ctx.scale(this.facing, 1);
+    ctx.rotate(pitch + sneeze * 0.4);
+    this.paintSneeze(ctx, spec, bodyW, bodyH);
+    ctx.restore();
+  }
+
+  /** Cụm bọt bắn ra phía mõm lúc hắt xì. */
+  paintSneeze(ctx, spec, w, h) {
+    const p = 1 - this.sneezeT / 0.7;
+    const burst = Math.sin(Math.min(1, p / 0.45) * Math.PI);
+    const mx = w * spec.mouth.x;
+    const my = h * spec.mouth.y;
+    for (let i = 0; i < 5; i++) {
+      const ang = -0.7 + i * 0.32;
+      const dist = (8 + i * 5) * (0.25 + burst);
+      ctx.beginPath();
+      ctx.arc(
+        mx + Math.cos(ang) * dist,
+        my + Math.sin(ang) * dist * 0.55,
+        1.4 + burst * 2.1,
+        0,
+        Math.PI * 2
+      );
+      ctx.fillStyle = `rgba(232, 246, 255, ${0.35 + burst * 0.5})`;
+      ctx.fill();
+    }
   }
 
   paintBody(ctx, spec, w, h, pal) {

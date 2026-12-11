@@ -1,12 +1,14 @@
-import { SPECIES, COLORS, DEFAULT_STATE, DECORATIONS, getDecoration, MAX_FISH, getSpecies, fishPrice, FILTER_COST, FILTER_PAD_COST, WATER_DIRTY_AT, WATER_MURKY_HINT_AT } from "./config.js";
+import { SPECIES, COLORS, DEFAULT_STATE, DECORATIONS, getDecoration, MAX_FISH, getSpecies, fishPrice, FILTER_COST, FILTER_PAD_COST, WATER_DIRTY_AT, WATER_MURKY_HINT_AT, pickResetChallenge } from "./config.js";
 import { loadState, saveState, clearState } from "./storage.js";
 import { Game } from "./game.js";
 import {
   getAvailableJobs,
   allJobs,
   checkJobAnswer,
+  normalizeAnswer,
   TYPE_LABELS,
   setJobPool,
+  sortJobsForKids,
 } from "./jobs.js";
 import { ensureJobsLoaded, getJobPool } from "./jobs-remote.js";
 import { paintDecorationThumb } from "./decorations.js";
@@ -32,6 +34,7 @@ const shopDraft = {
   species: SPECIES[1]?.id || SPECIES[0].id,
   color: COLORS[2] || COLORS[0],
 };
+let releaseArmedId = null;
 
 let game = null;
 let stopPreview = null;
@@ -41,6 +44,8 @@ let activeJob = null;
 let selectedChoice = null;
 let playWired = false;
 let setupWired = false;
+let resetChallenge = null;
+let resetWired = false;
 
 function metersFromGame(state) {
   refreshMeters(state, { feeding: !!game?.feeding });
@@ -96,8 +101,10 @@ function initSetup() {
         placedDecor: [],
         companions: [],
         breedAt: {},
+        pairWait: {},
         createdAt: Date.now(),
         lastPlayAt: Date.now(),
+        coachStep: 0,
       };
       saveState(state);
       if (stopPreview) {
@@ -120,7 +127,10 @@ function syncIdentity(state) {
   const key = `${state.name || ""}|${count}`;
   if (el.dataset.countKey === key) return;
   el.dataset.countKey = key;
-  el.replaceChildren(document.createTextNode(state.name || ""));
+  const name = document.createElement("span");
+  name.className = "fish-name-text";
+  name.textContent = state.name || "";
+  el.replaceChildren(name);
   if (count > 1) {
     const extra = document.createElement("span");
     extra.className = "fish-count";
@@ -149,6 +159,15 @@ function startPlay(state) {
   wirePlayControls(state);
 }
 
+function setMoreOpen(open) {
+  const nav = document.querySelector(".actions");
+  const btn = document.getElementById("btn-more");
+  const label = document.getElementById("more-label");
+  nav?.classList.toggle("more-open", !!open);
+  if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  if (label) label.textContent = open ? "Đóng" : "Thêm";
+}
+
 function resetPlayBallButton() {
   const btnPlay = document.getElementById("btn-play-ball");
   if (!btnPlay) return;
@@ -168,12 +187,16 @@ function wirePlayControls(state) {
 
   btnFeed.onclick = () => {
     if (!game || btnFeed.disabled) return;
+    setMoreOpen(false);
     exitArrangeMode();
     game.feed();
     metersFromGame(game.state);
   };
+  const btnMore = document.getElementById("btn-more");
+  if (btnMore) btnMore.onclick = () => setMoreOpen(!document.querySelector(".actions")?.classList.contains("more-open"));
   btnPlay.onclick = () => {
     if (!game) return;
+    setMoreOpen(false);
     if (game.playMode) {
       game.exitPlayMode();
       resetPlayBallButton();
@@ -190,6 +213,7 @@ function wirePlayControls(state) {
   };
 
   btnWork.onclick = () => {
+    setMoreOpen(false);
     if (game?.playMode) {
       game.exitPlayMode();
       resetPlayBallButton();
@@ -202,6 +226,7 @@ function wirePlayControls(state) {
   };
 
   btnDecor.onclick = () => {
+    setMoreOpen(false);
     if (game?.playMode) {
       game.exitPlayMode();
       resetPlayBallButton();
@@ -215,6 +240,7 @@ function wirePlayControls(state) {
   };
 
   btnCustom.onclick = () => {
+    setMoreOpen(false);
     exitArrangeMode();
     closeDecorModal();
     closeFishShop();
@@ -223,15 +249,18 @@ function wirePlayControls(state) {
   };
   btnBuy.onclick = () => {
     if (!game) return;
+    setMoreOpen(false);
     openFishShop(game.state);
   };
   const btnFilter = document.getElementById("btn-filter");
   btnFilter.onclick = () => {
     if (!game) return;
+    setMoreOpen(false);
     openFilterShop(game.state);
   };
   btnClose.onclick = () => closeCustomize();
-  btnNewFish.onclick = () => confirmNewFish();
+  btnNewFish.onclick = () => openResetChallenge();
+  wireResetModal();
 
   if (!playWired) {
     playWired = true;
@@ -239,6 +268,7 @@ function wirePlayControls(state) {
     const onDown = (e) => {
       if (!game) return;
       const p = game.canvasPointFromEvent(e);
+      game.pointAt(p.x, p.y);
       if (game.decorateMode) {
         e.preventDefault();
         game.decorPointerDown(p.x, p.y);
@@ -257,6 +287,7 @@ function wirePlayControls(state) {
     const onCanvasMove = (e) => {
       if (!game) return;
       const p = game.canvasPointFromEvent(e);
+      game.pointAt(p.x, p.y);
       if (game.decorateMode) {
         if (game.draggingDecor) {
           e.preventDefault();
@@ -315,6 +346,7 @@ function wirePlayControls(state) {
       }
     };
     const onLeave = () => {
+      game?.clearPointer();
       if (game?.decorateMode) return;
       game?.clearHover();
     };
@@ -441,13 +473,71 @@ function openCustomize(state) {
   render();
 }
 
-function confirmNewFish() {
-  const ok = window.confirm(
-    "Tạo cá mới? Cá đang nuôi, xu và job đã làm sẽ bị xóa."
-  );
-  if (!ok) return;
+function wireResetModal() {
+  if (resetWired) return;
+  resetWired = true;
+  document.getElementById("btn-close-reset").onclick = () => closeResetChallenge();
+  document.getElementById("btn-submit-reset").onclick = () => submitResetChallenge();
+  document.getElementById("reset-answer").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") submitResetChallenge();
+  });
+}
 
+function openResetChallenge() {
+  closeCustomize();
+  closeWorkModal();
+  closeDecorModal();
+  closeFishShop();
+  closeFilterShop();
+  exitArrangeMode();
+  resetChallenge = pickResetChallenge();
+  const modal = document.getElementById("reset-modal");
+  modal.classList.remove("hidden");
+  setUiPaused(true);
+  document.getElementById("reset-prompt").textContent = resetChallenge.prompt;
+  const input = document.getElementById("reset-answer");
+  input.value = "";
+  const feedback = document.getElementById("reset-feedback");
+  feedback.textContent = "";
+  feedback.className = "job-feedback";
+  input.focus();
+}
+
+function closeResetChallenge() {
+  document.getElementById("reset-modal").classList.add("hidden");
+  setUiPaused(false);
+  resetChallenge = null;
+}
+
+function submitResetChallenge() {
+  if (!resetChallenge) return;
+  const input = document.getElementById("reset-answer");
+  const feedback = document.getElementById("reset-feedback");
+  const answer = input.value;
+  if (!String(answer || "").trim()) {
+    feedback.textContent = "Gõ đáp án rồi gửi nhé!";
+    feedback.className = "job-feedback bad";
+    playSfx("nope");
+    input.focus();
+    return;
+  }
+  const accepted = (resetChallenge.answers || []).map(normalizeAnswer);
+  if (!accepted.includes(normalizeAnswer(answer))) {
+    feedback.textContent = "Chưa đúng — thử câu khác nào!";
+    feedback.className = "job-feedback bad";
+    playSfx("nope");
+    resetChallenge = pickResetChallenge();
+    document.getElementById("reset-prompt").textContent = resetChallenge.prompt;
+    input.value = "";
+    input.focus();
+    return;
+  }
+  performHardReset();
+}
+
+function performHardReset() {
   clearState();
+  closeResetChallenge();
   closeCustomize();
   closeWorkModal();
   closeDecorModal();
@@ -464,12 +554,14 @@ function confirmNewFish() {
   draft.color = COLORS[0];
 
   resetPlayBallButton();
+  playSfx("happy");
   initSetup();
 }
 
 function openDecorModal(state) {
   document.getElementById("decor-modal").classList.remove("hidden");
   setUiPaused(true);
+  game?.noteCoach("decor");
   showDecorShop(state);
 }
 
@@ -715,6 +807,7 @@ function openFishShop(state) {
   closeFilterShop();
   document.getElementById("fish-shop-modal").classList.remove("hidden");
   setUiPaused(true);
+  releaseArmedId = null;
 
   const input = document.getElementById("fish-shop-name");
   input.value = "";
@@ -728,9 +821,23 @@ function openFishShop(state) {
     mood: 82,
   }));
   renderFishShop(state);
+  revealFishShopColors();
+}
+
+function revealFishShopColors() {
+  const colors = document.getElementById("fish-shop-colors");
+  const body = document.querySelector(".fish-shop-body");
+  if (!colors || !body) return;
+  requestAnimationFrame(() => {
+    const colorsBox = colors.getBoundingClientRect();
+    const bodyBox = body.getBoundingClientRect();
+    const extra = colorsBox.bottom - (bodyBox.bottom - 10);
+    if (extra > 0) body.scrollTop += extra;
+  });
 }
 
 function closeFishShop() {
+  releaseArmedId = null;
   document.getElementById("fish-shop-modal")?.classList.add("hidden");
   if (stopFishShopPreview) {
     stopFishShopPreview();
@@ -788,11 +895,11 @@ function renderFilterShop(state) {
   const status = document.getElementById("filter-status");
   if (status) {
     if (!hasFilter) status.textContent = "Chưa có máy lọc. Nước sẽ đục dần.";
-    else if (pad <= 0) status.textContent = "Bông lọc bẩn — máy ngừng lọc.";
-    else status.textContent = `Đang lọc · bông còn ${pad >= 100 ? 100 : Math.floor(pad)}%`;
+    else if (pad <= 0) status.textContent = "Miếng lọc bẩn — máy ngừng lọc.";
+    else status.textContent = `Đang lọc · miếng lọc còn ${pad >= 100 ? 100 : Math.floor(pad)}%`;
   }
   const stockEl = document.getElementById("filter-stock");
-  if (stockEl) stockEl.textContent = `Kho: ${stock} bông`;
+  if (stockEl) stockEl.textContent = `Kho: ${stock} miếng lọc`;
 
   const buyMachine = document.getElementById("btn-buy-filter");
   if (buyMachine) {
@@ -812,21 +919,38 @@ function renderFilterShop(state) {
   if (buyPad) {
     const broke = coins < FILTER_PAD_COST;
     buyPad.disabled = !hasFilter || broke;
-    buyPad.textContent = `Mua bông · ${FILTER_PAD_COST} xu`;
+    buyPad.textContent = `Mua miếng lọc · ${FILTER_PAD_COST} xu`;
     if (!hasFilter) buyPad.title = "Cần mua máy lọc trước";
     else if (broke) buyPad.title = `Cần ${FILTER_PAD_COST} xu`;
     else buyPad.title = "";
   }
 
   const replace = document.getElementById("btn-replace-pad");
+  const padFull = pad >= 100;
   if (replace) {
-    const full = pad >= 100;
-    replace.disabled = !hasFilter || stock < 1 || full;
-    replace.textContent = stock > 0 ? `Thay bông · còn ${stock}` : "Thay bông";
+    replace.disabled = !hasFilter || stock < 1 || padFull;
+    replace.textContent = stock > 0 ? `Thay miếng lọc · còn ${stock}` : "Thay miếng lọc";
     if (!hasFilter) replace.title = "Cần mua máy lọc trước";
-    else if (stock < 1) replace.title = "Hết bông lọc trong kho";
-    else if (full) replace.title = "Bông lọc vẫn còn mới";
+    else if (stock < 1) replace.title = "Hết miếng lọc trong kho";
+    else if (padFull) replace.title = "Miếng lọc vẫn còn mới";
     else replace.title = "";
+  }
+
+  const why = document.getElementById("filter-why");
+  if (why) {
+    if (!hasFilter && coins < FILTER_COST) {
+      why.textContent = `Cần thêm ${FILTER_COST - coins} xu để mua máy lọc.`;
+    } else if (!hasFilter) {
+      why.textContent = "Mua máy lọc để nước khỏi đục.";
+    } else if (coins < FILTER_PAD_COST && stock < 1 && pad < 100) {
+      why.textContent = `Cần thêm ${FILTER_PAD_COST - coins} xu để mua miếng lọc.`;
+    } else if (stock < 1 && pad < 100) {
+      why.textContent = "Hết miếng lọc trong kho — mua thêm rồi thay.";
+    } else if (padFull) {
+      why.textContent = "Miếng lọc vẫn sạch, chưa cần thay.";
+    } else {
+      why.textContent = "Bấm Thay miếng lọc khi muốn máy chạy tiếp.";
+    }
   }
 }
 
@@ -842,7 +966,7 @@ function renderFishShop(state) {
   const blurb = document.getElementById("fish-shop-blurb");
   if (blurb) {
     blurb.textContent = full
-      ? `Bể đã đầy (${count}/${MAX_FISH} cá).`
+      ? `Bể đã đầy (${count}/${MAX_FISH} cá). Thả một con về biển ở danh sách bên dưới nếu muốn mua cá mới.`
       : `Đang nuôi ${count}/${MAX_FISH} cá. Cho ăn một lần là no cả bể.`;
   }
   const priceEl = document.getElementById("fish-shop-price");
@@ -902,16 +1026,79 @@ function renderFishRoster(state) {
     dot.setAttribute("aria-hidden", "true");
     const main = document.createElement("div");
     main.className = "job-item-main";
-    const title = document.createElement("h3");
-    title.className = "job-item-title";
-    title.textContent = row.name;
     const meta = document.createElement("p");
     meta.className = "job-item-meta";
     meta.textContent = rosterMeta(row, spec);
-    main.append(title, meta);
+    const rename = document.createElement("div");
+    rename.className = "fish-rename-row";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.maxLength = 16;
+    input.value = row.name || "";
+    input.setAttribute("aria-label", `Tên ${row.name || "cá"}`);
+    input.autocomplete = "off";
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "btn ghost dark fish-rename-save";
+    saveBtn.textContent = "Lưu";
+    const save = () => renameFish(state, row, input);
+    saveBtn.onclick = save;
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        save();
+      }
+    });
+    rename.append(input, saveBtn);
+    main.append(rename, meta);
+    if (!row.primary && row.id) {
+      const releaseBtn = document.createElement("button");
+      releaseBtn.type = "button";
+      const armed = releaseArmedId === row.id;
+      releaseBtn.className = "btn ghost dark fish-release" + (armed ? " armed" : "");
+      releaseBtn.textContent = armed ? "Bơi đi nhé?" : "Thả về biển";
+      releaseBtn.title = "Bơi đi, không nhận xu";
+      releaseBtn.setAttribute(
+        "aria-label",
+        armed ? `Cho ${row.name || "cá"} bơi đi` : `Thả ${row.name || "cá"} về biển`
+      );
+      releaseBtn.onclick = () => {
+        if (releaseArmedId !== row.id) {
+          releaseArmedId = row.id;
+          renderFishRoster(state);
+          return;
+        }
+        releaseArmedId = null;
+        if (!game?.releaseCompanion(row.id)) return;
+        syncIdentity(game.state);
+        metersFromGame(game.state);
+        renderFishShop(game.state);
+      };
+      main.append(releaseBtn);
+    }
     item.append(dot, main);
     list.appendChild(item);
   }
+}
+
+function renameFish(state, row, input) {
+  const name = String(input.value || "").replace(/\s+/g, " ").trim().slice(0, 16);
+  if (!name) {
+    input.focus();
+    input.value = row.name || "";
+    return;
+  }
+  if (row.primary) {
+    state.name = name;
+  } else {
+    const target = (state.companions || []).find((c) => c.id === row.id);
+    if (!target) return;
+    target.name = name;
+  }
+  saveState(state);
+  syncIdentity(state);
+  renderFishRoster(state);
+  playSfx("bubble");
 }
 
 function confirmBuyFish() {
@@ -941,6 +1128,7 @@ function confirmBuyFish() {
 function openWorkBoard(state) {
   document.getElementById("work-modal").classList.remove("hidden");
   setUiPaused(true);
+  game?.noteCoach("work");
   showWorkBoard(state);
 }
 
@@ -975,6 +1163,7 @@ function renderJobList(state) {
     saveState(state);
     available = allJobs();
   }
+  available = sortJobsForKids(available);
 
   for (const job of available) {
     const item = document.createElement("article");
@@ -993,7 +1182,7 @@ function renderJobList(state) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn";
-    btn.textContent = "Nhận việc";
+    btn.textContent = "Làm";
     btn.addEventListener("click", () => openJobPlay(state, job));
 
     item.append(main, btn);

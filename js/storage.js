@@ -7,6 +7,7 @@ import {
   MAX_PLACED_DECOR,
   MAX_FISH,
   BABY_START_SIZE,
+  BREED_DELAY_SEC,
 } from "./config.js";
 
 const DECOR_IDS = new Set(DECORATIONS.map((d) => d.id));
@@ -37,6 +38,10 @@ export function loadState() {
       placedDecor: sanitizePlacedDecor(data.placedDecor),
       companions: sanitizeCompanions(data.companions),
       breedAt: sanitizeBreedAt(data.breedAt),
+      pairWait: sanitizePairWait(data.pairWait),
+      coachStep: Number.isInteger(data.coachStep)
+        ? clamp(data.coachStep, 0, 3)
+        : 3,
       lastPlayAt: Number(data.lastPlayAt) || 0,
     };
   } catch {
@@ -88,6 +93,18 @@ function sanitizeCompanions(raw) {
     }
     out.push(row);
     if (out.length >= MAX_FISH - 1) break;
+  }
+  return out;
+}
+
+function sanitizePairWait(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [id, sec] of Object.entries(raw)) {
+    if (!SPECIES.some((s) => s.id === id)) continue;
+    const n = Number(sec);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    out[id] = Math.min(n, BREED_DELAY_SEC);
   }
   return out;
 }

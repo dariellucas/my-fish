@@ -73,6 +73,10 @@ export function playSfx(name) {
     blip(1175, t + 0.08, 0.18, 0.09);
   } else if (name === "happy") {
     [523, 659, 784, 1046].forEach((f, i) => blip(f, t + i * 0.08, 0.16, 0.07));
+  } else if (name === "sneeze") {
+    blip(680, t, 0.04, 0.045);
+    noise(t + 0.04, 0.09, 0.06, 1600);
+    blip(240, t + 0.06, 0.1, 0.06);
   } else if (name === "nope") {
     blip(196, t, 0.12, 0.07, "triangle");
     blip(164, t + 0.09, 0.16, 0.06, "triangle");

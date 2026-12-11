@@ -151,44 +151,46 @@ export class Tank {
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
-
-    this.drawMurk(ctx, w, h, dirt);
-  }
-
-  /** Lớp đục và hạt lơ lửng. Nằm trên nền bể, cá vẽ đè lên nên vẫn nhìn rõ. */
-  drawMurk(ctx, w, h, dirt) {
-    if (dirt < 0.02) return;
-    ctx.fillStyle = `rgba(86, 78, 36, ${dirt * 0.34})`;
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = `rgba(58, 86, 42, ${dirt * 0.2})`;
-    ctx.fillRect(0, 0, w, h);
-
-    if (dirt < 0.08) return;
-    const alpha = Math.min(0.55, dirt * 0.5);
-    for (const s of this.specks) {
-      const x = s.x * w + Math.sin(s.wobble) * 8;
-      const y = s.y * h;
-      ctx.beginPath();
-      ctx.arc(x, y, s.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(96, 78, 42, ${alpha})`;
-      ctx.fill();
-    }
   }
 
   /**
-   * Máy lọc treo góc phải, vẽ trên mặt kính (đè lên cá).
-   * Chưa mua: đèn tắt, không bọt. Đang chạy: đèn xanh và bọt.
+   * Lớp nước bẩn phủ lên toàn bộ bể, kể cả cá và cảnh.
+   * @param {number} cleanliness
+   */
+  drawMurk(ctx, w, h, cleanliness) {
+    const dirt = 1 - clampPct(cleanliness) / 100;
+    if (dirt < 0.02) return;
+    ctx.save();
+    ctx.fillStyle = `rgba(118, 74, 32, ${dirt * 0.58})`;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = `rgba(62, 42, 18, ${dirt * 0.2})`;
+    ctx.fillRect(0, 0, w, h);
+    if (dirt >= 0.08) {
+      const alpha = Math.min(0.75, dirt * 0.7);
+      for (const s of this.specks) {
+        const x = s.x * w + Math.sin(s.wobble) * 8;
+        const y = s.y * h;
+        ctx.beginPath();
+        ctx.arc(x, y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(96, 68, 28, ${alpha})`;
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /**
+   * Máy lọc góc phải, nhỏ hơn một nửa so với trước, nằm sau cá và sau lớp nước bẩn.
    * @param {{ hasFilter?: boolean, padLife?: number }} water
    */
   drawFilter(ctx, w, h, water = {}) {
     const owned = !!water.hasFilter;
     const pad = owned ? clampPct(water.padLife ?? 0) : 100;
     const running = owned && pad > 0;
-    const boxH = Math.round(Math.max(112, Math.min(168, h * 0.42)));
+    const boxH = Math.round(Math.max(112, Math.min(168, h * 0.42)) * 0.45);
     const boxW = Math.round(boxH * 0.7);
-    // Tránh góc bo của khung bể cắt mất nắp máy
-    const x = w - boxW - 36;
-    const y = 26;
+    const x = w - boxW - 22;
+    const y = 16;
     paintFilterUnit(ctx, x, y, boxW, boxH, pad, running, this.t, owned);
   }
 
@@ -288,11 +290,12 @@ function hexRgb(hex) {
  */
 function paintFilterUnit(ctx, x, y, boxW, boxH, pad, running, t, owned) {
   const wear = 1 - clampPct(pad) / 100;
-  const tubeW = Math.max(14, boxW * 0.2);
+  const k = Math.max(0.4, boxH / 150);
+  const tubeW = Math.max(6 * k, boxW * 0.2);
   const tubeX = x + boxW * 0.24;
   const tubeTop = y + boxH * 0.72;
   const tubeLen = boxH * 0.46;
-  const nozzleH = Math.max(12, boxH * 0.11);
+  const nozzleH = Math.max(5 * k, boxH * 0.11);
   const nozzleY = y + boxH * 0.4;
 
   ctx.save();
@@ -302,7 +305,7 @@ function paintFilterUnit(ctx, x, y, boxW, boxH, pad, running, t, owned) {
   roundRect(ctx, tubeX, tubeTop, tubeW, tubeLen, tubeW / 2);
   ctx.fillStyle = "#d7f3fb";
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4 * k;
   ctx.strokeStyle = "#1a4d66";
   ctx.stroke();
 
@@ -314,36 +317,36 @@ function paintFilterUnit(ctx, x, y, boxW, boxH, pad, running, t, owned) {
   ctx.beginPath();
   ctx.arc(tubeX + tubeW / 2, tubeTop + tubeLen, tubeW * 0.34, 0, Math.PI * 2);
   ctx.strokeStyle = "rgba(255,255,255,0.7)";
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 2 * k;
   ctx.stroke();
 
   roundRect(ctx, x - boxW * 0.2, nozzleY, boxW * 0.28, nozzleH, nozzleH / 2);
   ctx.fillStyle = "#c5e7f6";
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4 * k;
   ctx.strokeStyle = "#1a4d66";
   ctx.stroke();
 
   if (running) {
     for (let i = 0; i < 6; i++) {
       const p = (t * 0.5 + i * 0.16) % 1;
-      const bx = x - boxW * 0.16 + Math.sin(t * 2.1 + i) * 7;
+      const bx = x - boxW * 0.16 + Math.sin(t * 2.1 + i) * 7 * k;
       const by = nozzleY - p * (boxH * 0.72);
-      const r = 4 + (i % 3) * 2.4;
+      const r = (3.2 + (i % 3) * 1.8) * k;
       ctx.beginPath();
       ctx.arc(bx, by, r, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(255,255,255,${0.4 + (1 - p) * 0.45})`;
       ctx.fill();
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.6 * k;
       ctx.strokeStyle = "rgba(255,255,255,0.85)";
       ctx.stroke();
     }
   }
 
-  roundRect(ctx, x, y, boxW, boxH, 18);
+  roundRect(ctx, x, y, boxW, boxH, 16 * k);
   ctx.fillStyle = "#f7fcff";
   ctx.fill();
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 5 * k;
   ctx.strokeStyle = "#1a4d66";
   ctx.stroke();
 
@@ -351,37 +354,37 @@ function paintFilterUnit(ctx, x, y, boxW, boxH, pad, running, t, owned) {
   const wy = y + boxH * 0.24;
   const ww = boxW * 0.72;
   const wh = boxH * 0.58;
-  roundRect(ctx, wx, wy, ww, wh, 12);
+  roundRect(ctx, wx, wy, ww, wh, 10 * k);
   ctx.fillStyle = mixHex("#f8e7c2", "#5c3818", owned ? wear : 0);
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4 * k;
   ctx.strokeStyle = "#1a4d66";
   ctx.stroke();
   ctx.strokeStyle = "rgba(255,255,255,0.45)";
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.4 * k;
   for (let i = 1; i <= 3; i++) {
     const ly = wy + (wh * i) / 4;
     ctx.beginPath();
-    ctx.moveTo(wx + 8, ly);
-    ctx.lineTo(wx + ww - 8, ly);
+    ctx.moveTo(wx + 6 * k, ly);
+    ctx.lineTo(wx + ww - 6 * k, ly);
     ctx.stroke();
   }
 
   const capH = boxH * 0.16;
   const capY = y - capH * 0.55;
-  roundRect(ctx, x + 8, capY, boxW - 16, capH, 8);
+  roundRect(ctx, x + 6 * k, capY, boxW - 12 * k, capH, 7 * k);
   ctx.fillStyle = "#2f86b0";
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4 * k;
   ctx.strokeStyle = "#1a4d66";
   ctx.stroke();
 
   ctx.beginPath();
-  ctx.arc(x + boxW - boxW * 0.24, capY + capH / 2, Math.max(7, boxW * 0.09), 0, Math.PI * 2);
+  ctx.arc(x + boxW - boxW * 0.24, capY + capH / 2, Math.max(3.2 * k, boxW * 0.09), 0, Math.PI * 2);
   if (!owned) ctx.fillStyle = "#c5d0d6";
   else ctx.fillStyle = running ? "#3dcc7a" : "#e25b5b";
   ctx.fill();
-  ctx.lineWidth = 3;
+  ctx.lineWidth = 2.5 * k;
   ctx.strokeStyle = "#14384c";
   ctx.stroke();
   ctx.restore();

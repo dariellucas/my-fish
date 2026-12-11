@@ -1,7 +1,7 @@
 # My Fish — Gameplay
 
 > Cập nhật khi đổi cơ chế chơi, loài cá, hoặc hành vi.  
-> Lần rà soát gần nhất: 2026-12-10 (lọc nước: độ sạch, máy lọc, bông lọc)
+> Lần rà soát gần nhất: 2026-12-11 (cá bơi tự do theo hướng ngẫu nhiên)
 
 ## Tóm tắt
 
@@ -19,8 +19,10 @@
 5. **Chơi bóng** — kéo–thả ném (lực theo độ dài kéo), cá nhặt mang về
 6. **Hover chơi** — di chuột (hoặc chạm) trên bể → cá chạy theo, tăng cảm xúc
 7. **Đi làm** — chọn job freelancer, làm đúng mới nhận xu
-8. **Vẻ ngoài** — đổi chủng / màu bất cứ lúc nào; có thể tạo cá mới
-9. **Tiếng** — nút 🔊 trên thanh trên (và lúc tạo cá). Nhạc nền pentatonic nhẹ cùng tiếng đớp, ném bóng, xu, và trả lời sai. Tắt/bật được nhớ ở `localStorage` (`my-fish-audio-v1`). Nhạc bắt đầu sau lần chạm đầu tiên.
+8. **Vẻ ngoài** — đổi chủng / màu bất cứ lúc nào
+9. **Mua cá** — mua thêm bạn; trong danh sách **Cá trong bể** có thể đổi tên từng con (Lưu / Enter)
+10. **Chơi lại từ đầu** — trong Vẻ ngoài; phải giải đúng một phép tính hoặc dịch Anh→Việt (`RESET_CHALLENGES`) rồi mới xóa save và về màn tạo cá
+11. **Tiếng** — nút 🔊 trên thanh trên (và lúc tạo cá). Nhạc nền pentatonic nhẹ cùng tiếng đớp, ném bóng, xu, và trả lời sai. Tắt/bật được nhớ ở `localStorage` (`my-fish-audio-v1`). Nhạc bắt đầu sau lần chạm đầu tiên.
 
 ## Loài cá
 
@@ -55,6 +57,9 @@ Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 | `filterPads` | Bông trong kho | Đồ tiêu hao |
 | `completedJobs` | Job đã làm xong | Reset chu kỳ khi hết pool |
 | `lastPlayAt` | Timestamp chơi bóng gần nhất | Lưu khi fetch xong; **không** dùng để trừ mood khi reload (neglect là timer phiên) |
+| `companions` | Cá mua thêm và cá con | Cá mua không có `size` (đã lớn). Cá con có `size` 0.1–1 |
+| `breedAt` | Lần đẻ gần nhất theo loài | Timestamp giờ thật. Tắt game không nở thêm cá |
+| `pairWait` | Giây đã chờ đẻ theo loài | Chỉ tăng khi game đang mở và đủ điều kiện. Tải lại trang không mất |
 
 ## Cảm xúc (vui → bình thường → buồn)
 
@@ -64,11 +69,11 @@ Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 | **Bình thường** | 35 ≤ mood < 70 | Nhãn “Bình thường” |
 | **Buồn** | mood < 35 | Nhãn “Buồn”, mặt buồn |
 
-Tiến trình khi **đang mở game**, **không chơi bóng**, và **không mở modal** Đi làm / Vẻ ngoài (timer phiên `neglectSec`, reset mỗi lần mở tab — không trừ khi đóng tab):
+Tiến trình khi **đang mở game**, **không chơi bóng**, **không đang sắp đồ**, và **không mở modal** Đi làm / Vẻ ngoài / Lọc nước / cửa hàng (timer phiên `neglectSec`, reset mỗi lần mở tab — không trừ khi đóng tab):
 
-1. ~0–45s: mood giảm rất chậm, vẫn vui
-2. ~45–100s: mood kéo về vùng bình thường (~52)
-3. > ~100s: mood kéo về buồn (~18); bubble nhắc chơi
+1. ~0–2 phút: mood giảm rất chậm, vẫn vui
+2. ~2–4 phút: mood kéo về vùng bình thường (~52)
+3. > ~4 phút: mood kéo về buồn (~18); bubble nhắc chơi
 
 **Chơi bóng** (fetch xong) → reset timer neglect, `lastPlayAt = now`, mood ≥ 88 (vui lại).
 
@@ -86,11 +91,13 @@ Hằng số: `EMOTION_THRESHOLDS`, `PLAY_NEGLECT`, `PLAY_MOOD_BOOST`, `HOVER_PLA
 
 | Trạng thái | Điều kiện gần đúng | Hành vi |
 |------------|--------------------|---------|
-| No + vui | hunger > 65, mood > 55 | Bơi nhanh, đi xa mép bể |
-| Bình thường | — | Bơi vừa, quanh giữa |
-| Đói | hunger < 32 | Bơi chậm, gần giữa, đôi khi **nằm im** |
+| No + vui | hunger > 65, mood > 55 | Bơi nhanh, chọn hướng ngẫu nhiên khắp bể |
+| Bình thường | — | Bơi vừa, chọn hướng ngẫu nhiên khắp bể |
+| Đói | hunger < 32 | Bơi chậm theo hướng ngẫu nhiên, đôi khi **nằm im** một lúc |
 
 Nguồn: [`js/fish.js`](../js/fish.js) (`energy`, `isLively`, `isSluggish`, `updateWander`).
+
+Cá không bị kéo về giữa bể, về đồ trang trí, hay về đàn. Cá con còn nhỏ vẫn bơi theo bố mẹ cho đến khi tự bơi được. Đang ăn, chơi bóng, hoặc bị vuốt thì đi theo việc đó.
 
 ## Cho ăn
 
@@ -107,15 +114,33 @@ Nguồn: [`js/fish.js`](../js/fish.js) (`energy`, `isLively`, `isSluggish`, `upd
 Nước bẩn và bông lọc hao **chỉ khi game đang chạy**, không trừ khi đóng tab.
 
 - Chưa có máy, hoặc `padLife` về 0: `cleanliness` giảm `WATER_DIRT_PER_SEC` (**0.1**/giây, khoảng 17 phút từ 100 về 0)
-- Máy lọc luôn treo **góc phải**, vẽ trên mặt kính, to hơn cá. Chưa mua: đèn xám, không bọt, không lọc. Cửa hàng có hình máy
+- Máy lọc luôn treo **góc phải**, kích thước dưới một nửa bản trước, vẽ **sau** cá và sau lớp nước. Chưa mua: đèn xám, không bọt, không lọc. Cửa hàng có hình máy
 - **Mua máy · 50 xu** (`FILTER_COST`) một lần → `hasFilter`, bông mới `padLife = 100`, đèn xanh và có bọt
 - Máy đang chạy (`padLife > 0`): độ sạch tăng `WATER_CLEAN_PER_SEC` (**0.4**/giây) rồi giữ 100. Bông hao `PAD_WEAR_PER_SEC` (**0.035**/giây, khoảng 48 phút) kể cả khi nước đã sạch
 - Hết bông: máy còn, đèn đỏ, hết bọt, nước đục lại. Cá nói một lần
 - **Mua bông · 18 xu** (`FILTER_PAD_COST`) chỉ khi đã có máy, cộng `filterPads`
 - **Thay bông** trừ 1 trong kho và đặt `padLife = 100`. Nút tắt khi chưa có máy, hết bông kho, hoặc bông đang dùng vẫn đầy
 - Lần đầu độ sạch xuống dưới 70 mà chưa có máy: hint “Nước đang đục — hãy mua máy lọc”
-- Dưới 40: nước nhìn đục (nền ngả rêu, hạt lơ lửng), cá nói một lần. Nếu mood đang trên 50 thì kéo xuống về 50 (`DIRTY_WATER_MOOD_PULL` **0.12**/giây). Chơi bóng và vuốt cá vẫn kéo vui lên được
+- Nước càng bẩn, một lớp **nâu mờ** càng đậm phủ kín bể, làm cá, máy lọc và cảnh bên trong nhìn không rõ. Dưới 40 cá nói một lần, và **thỉnh thoảng một con hắt xì** (nhắm mắt, há miệng, giật lùi, bắn bọt, thoại “Hắt xì!”). Nước dưới 15 thì hắt xì dày hơn (khoảng 6–13 giây), còn lại khoảng 10–22 giây. Nếu mood đang trên 50 thì kéo xuống về 50 (`DIRTY_WATER_MOOD_PULL` **0.12**/giây). Chơi bóng và vuốt cá vẫn kéo vui lên được
 - Nút **Lọc nước** mở modal; thanh **Nước** trên header. Hết xu thì thoại `noMoney` (cùng `spendCoins`)
+
+## Đẻ và lớn
+
+Đẻ không tốn xu và **không thay cho việc mua cá** (200 xu, cá vào bể đã lớn, đúng loài và màu). Muốn thêm một con theo ý mình thì vẫn mua.
+
+Chỉ chạy khi **game đang mở**. Tắt máy không nở cá và không làm bé lớn thêm.
+
+- Cần **hai cá trưởng thành cùng loài** (`size` không có hoặc ≥ 1). Bé chưa đủ 1 thì chưa đẻ
+- Cần **nhà**: ít nhất **2** món đã đặt trên cát (`BREED_HOME_MIN`). Đồ còn trong kho chưa tính. Thiếu thì giờ chờ dừng, hint “Đặt thêm đồ lên cát để bố mẹ có nhà nhé”
+- Độ no **trên 40** và nước **sạch hơn 50**. Thiếu thì giờ chờ dừng, hint “Bố mẹ cần no và nước trong hơn đã”
+- **Lần đầu** của loài: chờ **8 phút** (`BREED_DELAY_SEC`). Hint “Bố mẹ đang ở bên nhau…”. `pairWait` lưu trong save
+- **Những lần sau:** nghỉ **2 giờ** đồng hồ (`BREED_COOLDOWN_SEC`). Hết giờ lúc tắt máy thì chưa nở. Buổi sau cần thêm **3 phút** chơi (`BREED_RETURN_DELAY_SEC`)
+- Mỗi lần **1 con** (`BROOD_SIZE`), cắt nếu bể đã đủ `MAX_FISH` (11). Màu lấy từ bố hoặc mẹ
+- Bé bắt đầu ở `size` **0.1**. Lớn `BABY_GROW_PER_SEC` **0.0002** mỗi giây đang mở: lên 0.5 (tự bơi, không bám bố mẹ) khoảng **33 phút**, lên 1.0 (trưởng thành) khoảng **75 phút**
+
+## Thả về biển
+
+Trong **Mua cá**, mỗi con mua thêm hoặc cá con có nút **Thả về biển**. Bấm lần nữa (“Bơi đi nhé?”) thì con đó bơi ra mép bể và rời đi. **Không cộng xu.** Cá tạo lúc đầu không thả được. Bể đầy 11 con thì thả bớt để mua loài mình muốn.
 
 ## Cá mới
 
@@ -136,6 +161,8 @@ Bubble canvas neo trên cá; câu theo ngữ cảnh trong `DIALOGUE` ([`js/confi
 - Đớp / ăn xong / nhặt bóng / fetch xong
 - Đói / buồn / idle
 - Hết xu khi bấm Cho ăn
-- Nước bẩn / bông lọc hết / vừa lắp máy / vừa thay bông
+- Nước bẩn / bông lọc hết / vừa lắp máy / vừa thay bông / hắt xì
+- Bố mẹ đang chờ đẻ / chưa có nhà / vừa có một cá con
+- Một con vừa bơi ra biển
 
-Hint đáy màn hình chỉ dùng cho **hướng dẫn UI** (vd. “Kéo bóng rồi thả…”).
+Hint đáy màn hình dùng cho **hướng dẫn UI** (vd. “Kéo bóng rồi thả…”) và cho lúc bố mẹ chờ đẻ, bể chưa có nhà, hoặc chưa đủ no / nước chưa đủ trong.

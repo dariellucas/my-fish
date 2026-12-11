@@ -1,7 +1,7 @@
 # My Fish — Kinh tế & Job
 
 > Cập nhật khi đổi giá xu, thưởng job, hoặc nội dung bài.  
-> Lần rà soát gần nhất: 2026-12-10 (máy lọc nước và bông lọc)  
+> Lần rà soát gần nhất: 2026-12-11 (thả về biển không cộng xu)  
 > Nguồn số: [`js/config.js`](../js/config.js), [`js/jobs.js`](../js/jobs.js)
 
 ## Xu
@@ -48,6 +48,8 @@ Hằng số:
 - `DEFAULT_STATE.coins = 25`
 - `DECORATIONS[].price` — giá từng món trang trí
 - `MAX_PLACED_DECOR = 15`
+
+Mua thêm một con trong cửa hàng tốn **200** xu và cá vào bể đã lớn. Cá con đẻ trong bể không tốn xu, mỗi lần một con, và **không thay cho việc mua** — muốn đúng loài, đúng màu thì vẫn trả xu. Thả một con về biển cũng **không cộng xu**; chỉ mở chỗ trong bể. Nhịp đẻ và thói quen ở [GAME.md](GAME.md).
 
 ## Trang trí bể
 
