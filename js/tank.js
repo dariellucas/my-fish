@@ -185,7 +185,8 @@ export class Tank {
    */
   drawFilter(ctx, w, h, water = {}) {
     const owned = !!water.hasFilter;
-    const pad = owned ? clampPct(water.padLife ?? 0) : 100;
+    if (!owned) return;
+    const pad = clampPct(water.padLife ?? 0);
     const running = owned && pad > 0;
     const boxH = Math.round(Math.max(112, Math.min(168, h * 0.42)) * 0.45);
     const boxW = Math.round(boxH * 0.7);

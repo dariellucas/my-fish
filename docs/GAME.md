@@ -52,7 +52,7 @@ Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 | `growth` | Độ lớn / béo 0.35–1.2 | Tăng khi ăn, giảm nhẹ khi rất đói |
 | `coins` | Xu | Xem [ECONOMY.md](ECONOMY.md) |
 | `cleanliness` | Độ sạch nước 0–100 | Chỉ giảm khi **đang mở game** và máy không chạy. Bể cũ thiếu field = 100 |
-| `hasFilter` | Đã mua máy lọc | Một lần. Máy luôn treo góc phải; chưa mua thì đèn tắt |
+| `hasFilter` | Đã mua máy lọc | Một lần. Chưa mua thì bể không có máy |
 | `padLife` | Bông đang lắp 0–100 | 0 thì máy ngừng lọc |
 | `filterPads` | Bông trong kho | Đồ tiêu hao |
 | `completedJobs` | Job đã làm xong | Reset chu kỳ khi hết pool |
@@ -114,7 +114,7 @@ Cá không bị kéo về giữa bể, về đồ trang trí, hay về đàn. C�
 Nước bẩn và bông lọc hao **chỉ khi game đang chạy**, không trừ khi đóng tab.
 
 - Chưa có máy, hoặc `padLife` về 0: `cleanliness` giảm `WATER_DIRT_PER_SEC` (**0.1**/giây, khoảng 17 phút từ 100 về 0)
-- Máy lọc luôn treo **góc phải**, kích thước dưới một nửa bản trước, vẽ **sau** cá và sau lớp nước. Chưa mua: đèn xám, không bọt, không lọc. Cửa hàng có hình máy
+- Chưa mua thì **không vẽ máy trong bể**. Cửa hàng vẫn có hình máy. Sau khi mua, máy treo **góc phải**, kích thước dưới một nửa bản trước, vẽ **sau** cá và sau lớp nước
 - **Mua máy · 50 xu** (`FILTER_COST`) một lần → `hasFilter`, bông mới `padLife = 100`, đèn xanh và có bọt
 - Máy đang chạy (`padLife > 0`): độ sạch tăng `WATER_CLEAN_PER_SEC` (**0.4**/giây) rồi giữ 100. Bông hao `PAD_WEAR_PER_SEC` (**0.035**/giây, khoảng 48 phút) kể cả khi nước đã sạch
 - Hết bông: máy còn, đèn đỏ, hết bọt, nước đục lại. Cá nói một lần
