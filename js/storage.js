@@ -42,6 +42,7 @@ export function loadState() {
       coachStep: Number.isInteger(data.coachStep)
         ? clamp(data.coachStep, 0, 3)
         : 3,
+      breedTipSeen: typeof data.breedTipSeen === "boolean" ? data.breedTipSeen : true,
       lastPlayAt: Number(data.lastPlayAt) || 0,
     };
   } catch {

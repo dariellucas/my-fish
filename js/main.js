@@ -1,4 +1,21 @@
-import { SPECIES, COLORS, DEFAULT_STATE, DECORATIONS, getDecoration, MAX_FISH, getSpecies, fishPrice, FILTER_COST, FILTER_PAD_COST, WATER_DIRTY_AT, WATER_MURKY_HINT_AT, pickResetChallenge } from "./config.js";
+import {
+  SPECIES,
+  COLORS,
+  DEFAULT_STATE,
+  DECORATIONS,
+  getDecoration,
+  MAX_FISH,
+  getSpecies,
+  fishPrice,
+  FILTER_COST,
+  FILTER_PAD_COST,
+  WATER_DIRTY_AT,
+  WATER_MURKY_HINT_AT,
+  BREED_HOME_MIN,
+  BREED_HUNGER_MIN,
+  BREED_CLEAN_MIN,
+  pickResetChallenge,
+} from "./config.js";
 import { loadState, saveState, clearState } from "./storage.js";
 import { Game } from "./game.js";
 import {
@@ -11,7 +28,7 @@ import {
   sortJobsForKids,
 } from "./jobs.js";
 import { ensureJobsLoaded, getJobPool } from "./jobs-remote.js";
-import { paintDecorationThumb } from "./decorations.js";
+import { paintDecorationThumb, preloadDecorationSprites } from "./decorations.js";
 import { paintFilterPreview } from "./tank.js";
 import { bindSoundButtons, playSfx } from "./audio.js";
 import {
@@ -52,10 +69,14 @@ function metersFromGame(state) {
   syncIdentity(state);
   const filterModal = document.getElementById("filter-modal");
   if (filterModal && !filterModal.classList.contains("hidden")) renderFilterShop(state);
+  const fishShop = document.getElementById("fish-shop-modal");
+  if (fishShop && !fishShop.classList.contains("hidden")) renderBreedGuide(state);
 }
 
 function setUiPaused(paused) {
-  if (game) game.uiPaused = !!paused;
+  if (!game) return;
+  game.uiPaused = !!paused;
+  if (!paused) game.flushBreedTip?.();
 }
 
 function initSetup() {
@@ -668,12 +689,18 @@ function renderDecorInventory(state, highlightId = null) {
   const placed = Array.isArray(state.placedDecor) ? state.placedDecor.length : 0;
 
   if (blurb) {
+    const homeNeed = Math.max(0, BREED_HOME_MIN - placed);
     if (entries.length === 0 && placed > 0) {
-      blurb.textContent = "Đồ đang nằm trên cát. Vào bể để kéo hoặc nhặt.";
+      blurb.textContent =
+        homeNeed > 0
+          ? `Đồ đang trên cát (${placed}/${BREED_HOME_MIN} cho nhà bố mẹ). Mua thêm rồi đặt nhé.`
+          : "Đồ đang nằm trên cát. Vào bể để kéo hoặc nhặt.";
     } else if (entries.length === 0) {
-      blurb.textContent = "Chưa có đồ. Mua ở Cửa hàng trước nhé.";
+      blurb.textContent = `Chưa có đồ. Mua ở Cửa hàng — cần ${BREED_HOME_MIN} món trên cát để bố mẹ có nhà.`;
+    } else if (homeNeed > 0) {
+      blurb.textContent = `Chọn món rồi đặt lên cát. Còn thiếu ${homeNeed} món để bố mẹ có nhà.`;
     } else {
-      blurb.textContent = "Chọn món rồi đặt lên cát.";
+      blurb.textContent = "Chọn món rồi đặt lên cát. Nhà bố mẹ đã đủ rồi.";
     }
   }
 
@@ -967,8 +994,9 @@ function renderFishShop(state) {
   if (blurb) {
     blurb.textContent = full
       ? `Bể đã đầy (${count}/${MAX_FISH} cá). Thả một con về biển ở danh sách bên dưới nếu muốn mua cá mới.`
-      : `Đang nuôi ${count}/${MAX_FISH} cá. Cho ăn một lần là no cả bể.`;
+      : `Đang nuôi ${count}/${MAX_FISH} cá. Mua để chọn loài/màu — cá con có thể sinh trong bể.`;
   }
+  renderBreedGuide(state);
   const priceEl = document.getElementById("fish-shop-price");
   if (priceEl) priceEl.textContent = `${spec?.name || "Cá"} · ${price} xu`;
 
@@ -998,6 +1026,62 @@ function renderFishShop(state) {
     renderFishShop(game?.state || state);
   });
   renderFishRoster(state);
+}
+
+function renderBreedGuide(state) {
+  const list = document.getElementById("breed-checklist");
+  if (!list) return;
+  list.innerHTML = "";
+  const items = game?.breedChecklist?.() || breedChecklistFromState(state);
+  for (const item of items) {
+    const li = document.createElement("li");
+    li.className = "breed-check" + (item.ok ? " ok" : item.wait ? " wait" : "");
+    li.textContent = item.text;
+    list.appendChild(li);
+  }
+}
+
+/** Checklist khi chưa có Game instance (hiếm). */
+function breedChecklistFromState(state) {
+  const rows = [
+    { species: state.species, size: 1 },
+    ...(state.companions || []),
+  ];
+  const adults = new Map();
+  for (const row of rows) {
+    const size = row.size == null ? 1 : Number(row.size);
+    if (!(size >= 1)) continue;
+    adults.set(row.species, (adults.get(row.species) || 0) + 1);
+  }
+  let pairOk = false;
+  let pairName = "";
+  for (const [id, n] of adults) {
+    if (n >= 2) {
+      pairOk = true;
+      pairName = getSpecies(id)?.name || "cùng loài";
+      break;
+    }
+  }
+  const placed = Array.isArray(state.placedDecor) ? state.placedDecor.length : 0;
+  const homeOk = placed >= BREED_HOME_MIN;
+  const hungerOk = (state.hunger ?? 0) > BREED_HUNGER_MIN;
+  const cleanOk = (state.cleanliness ?? 100) > BREED_CLEAN_MIN;
+  return [
+    {
+      ok: pairOk,
+      text: pairOk
+        ? `Có hai cá ${pairName} trưởng thành`
+        : "Cần hai cá trưởng thành cùng loài",
+    },
+    {
+      ok: homeOk,
+      text: homeOk
+        ? `Đã có nhà trên cát (${placed} món)`
+        : `Đặt ${BREED_HOME_MIN} món trang trí lên cát (${placed}/${BREED_HOME_MIN})`,
+    },
+    { ok: hungerOk, text: hungerOk ? "Cá đang no" : "Cho cá ăn no hơn" },
+    { ok: cleanOk, text: cleanOk ? "Nước đủ trong" : "Lọc nước trong hơn" },
+  ];
 }
 
 function rosterMeta(row, spec) {
@@ -1294,6 +1378,11 @@ async function boot() {
     playSfx("tap");
   });
   syncFeedLabel();
+  try {
+    await preloadDecorationSprites();
+  } catch {
+    /* ảnh trang trí tải sau khi mở cửa hàng */
+  }
   try {
     await ensureJobsLoaded();
     setJobPool(getJobPool());

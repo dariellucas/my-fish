@@ -1,7 +1,7 @@
 # My Fish — Gameplay
 
 > Cập nhật khi đổi cơ chế chơi, loài cá, hoặc hành vi.  
-> Lần rà soát gần nhất: 2026-12-11 (cá bơi tự do theo hướng ngẫu nhiên)
+> Lần rà soát gần nhất: 2026-12-16 (hướng dẫn đẻ trong UI)
 
 ## Tóm tắt
 
@@ -13,7 +13,7 @@
 ## Luồng chính
 
 1. **Tạo cá** — nhập tên, chọn chủng loại, chọn màu (nút màu có sẵn)
-2. **Nuôi trong bể** — parallax, cá bơi, bubble thoại manga
+2. **Nuôi trong bể** — parallax, cá bơi, bubble thoại manga. Bể mới chỉ có nước và bãi cát; rong, đá và mọi đồ trang trí phải mua rồi đặt
 3. **Cho ăn** — tốn xu, cá đớp từng viên thức ăn
 4. **Lọc nước** — nước đục dần khi đang mở game; mua máy lọc, rồi mua bông lọc khi bông bẩn
 5. **Chơi bóng** — kéo–thả ném (lực theo độ dài kéo), cá nhặt mang về
@@ -60,6 +60,7 @@ Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 | `companions` | Cá mua thêm và cá con | Cá mua không có `size` (đã lớn). Cá con có `size` 0.1–1 |
 | `breedAt` | Lần đẻ gần nhất theo loài | Timestamp giờ thật. Tắt game không nở thêm cá |
 | `pairWait` | Giây đã chờ đẻ theo loài | Chỉ tăng khi game đang mở và đủ điều kiện. Tải lại trang không mất |
+| `breedTipSeen` | Đã hiện tip cách có cá con | `false` lúc tạo cá mới. Save cũ thiếu field = đã xem |
 
 ## Cảm xúc (vui → bình thường → buồn)
 
@@ -130,10 +131,20 @@ Nước bẩn và bông lọc hao **chỉ khi game đang chạy**, không trừ 
 
 Chỉ chạy khi **game đang mở**. Tắt máy không nở cá và không làm bé lớn thêm.
 
+### Người chơi biết cách nào
+
+- Modal **Mua cá**: khối **Muốn có cá con?** với checklist live (cặp cùng loài, nhà trên cát, no, nước trong, chờ/nghỉ). Blurb nói rõ mua để chọn loài/màu; đẻ trong bể không tốn xu
+- Modal **Trang trí**: cửa hàng và tab Sắp đặt nhắc cần **2** món trên cát để bố mẹ có nhà
+- Tip **một lần** (`breedTipSeen`) khi bể lần đầu có cặp trưởng thành cùng loài: hint “Hai bạn cùng loài có thể có bé nếu no, nước sạch và có nhà trên cát”. Save cũ thiếu field = đã xem
+- Thanh **next-step** ưu tiên gợi ý đẻ khi đã có cặp (sau đói / nước bẩn khẩn cấp): thiếu nhà, cần ăn, cần lọc, hoặc đếm phút đang chờ
+- Hint đáy + thoại cá khi thiếu nhà / thiếu chăm / đang chờ (kèm ước lượng phút)
+
+### Điều kiện
+
 - Cần **hai cá trưởng thành cùng loài** (`size` không có hoặc ≥ 1). Bé chưa đủ 1 thì chưa đẻ
 - Cần **nhà**: ít nhất **2** món đã đặt trên cát (`BREED_HOME_MIN`). Đồ còn trong kho chưa tính. Thiếu thì giờ chờ dừng, hint “Đặt thêm đồ lên cát để bố mẹ có nhà nhé”
 - Độ no **trên 40** và nước **sạch hơn 50**. Thiếu thì giờ chờ dừng, hint “Bố mẹ cần no và nước trong hơn đã”
-- **Lần đầu** của loài: chờ **8 phút** (`BREED_DELAY_SEC`). Hint “Bố mẹ đang ở bên nhau…”. `pairWait` lưu trong save
+- **Lần đầu** của loài: chờ **8 phút** (`BREED_DELAY_SEC`). Hint “Bố mẹ đang ở bên nhau… khoảng N phút nữa”. `pairWait` lưu trong save
 - **Những lần sau:** nghỉ **2 giờ** đồng hồ (`BREED_COOLDOWN_SEC`). Hết giờ lúc tắt máy thì chưa nở. Buổi sau cần thêm **3 phút** chơi (`BREED_RETURN_DELAY_SEC`)
 - Mỗi lần **1 con** (`BROOD_SIZE`), cắt nếu bể đã đủ `MAX_FISH` (11). Màu lấy từ bố hoặc mẹ
 - Bé bắt đầu ở `size` **0.1**. Lớn `BABY_GROW_PER_SEC` **0.0002** mỗi giây đang mở: lên 0.5 (tự bơi, không bám bố mẹ) khoảng **33 phút**, lên 1.0 (trưởng thành) khoảng **75 phút**
@@ -165,4 +176,4 @@ Bubble canvas neo trên cá; câu theo ngữ cảnh trong `DIALOGUE` ([`js/confi
 - Bố mẹ đang chờ đẻ / chưa có nhà / vừa có một cá con
 - Một con vừa bơi ra biển
 
-Hint đáy màn hình dùng cho **hướng dẫn UI** (vd. “Kéo bóng rồi thả…”) và cho lúc bố mẹ chờ đẻ, bể chưa có nhà, hoặc chưa đủ no / nước chưa đủ trong.
+Hint đáy màn hình dùng cho **hướng dẫn UI** (vd. “Kéo bóng rồi thả…”) và cho lúc bố mẹ chờ đẻ, tip lần đầu về đẻ, bể chưa có nhà, hoặc chưa đủ no / nước chưa đủ trong.

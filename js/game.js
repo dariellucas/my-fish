@@ -46,6 +46,17 @@ import {
 import { saveState } from "./storage.js";
 import { playSfx } from "./audio.js";
 
+function formatWaitMins(mins) {
+  const n = Math.max(1, Math.ceil(Number(mins) || 0));
+  if (n >= 60) {
+    const h = Math.floor(n / 60);
+    const m = n % 60;
+    if (m === 0) return `khoảng ${h} giờ`;
+    return `khoảng ${h} giờ ${m} phút`;
+  }
+  return `khoảng ${n} phút`;
+}
+
 export class Game {
   constructor(canvas, state, onStateChange) {
     this.canvas = canvas;
@@ -106,6 +117,10 @@ export class Game {
     this.neglectSec = 0;
     /** Tạm dừng neglect khi modal Đi làm / Vẻ ngoài đang mở */
     this.uiPaused = false;
+    /** Tip đẻ chờ hiện sau khi đóng modal */
+    this.pendingBreedTip = false;
+    /** Giây còn lại không chồng hint đẻ khác lên tip lần đầu */
+    this.breedTipQuiet = 0;
     /** Chuột đang trên canvas → cá đuổi theo */
     this.hoverActive = false;
     this.hoverX = 0;
@@ -383,9 +398,69 @@ export class Game {
       category: "newFriend",
       force: true,
     });
-    this.setHint(`${name} vào bể rồi!`, 2.4);
     playSfx("splash");
+    if (!this.maybeShowBreedTip()) {
+      this.setHint(`${name} vào bể rồi!`, 2.4);
+    }
     return record;
+  }
+
+  /** Nhóm cá trưởng thành theo loài. */
+  adultGroups() {
+    const groups = new Map();
+    for (const fish of this.allFish()) {
+      if (!this.isAdult(fish)) continue;
+      const id = fish.state.species;
+      if (!groups.has(id)) groups.set(id, []);
+      groups.get(id).push(fish);
+    }
+    return groups;
+  }
+
+  /** Có ít nhất một loài với ≥ 2 cá lớn. */
+  hasBreedPair() {
+    for (const parents of this.adultGroups().values()) {
+      if (parents.length >= 2) return true;
+    }
+    return false;
+  }
+
+  breedCareOk() {
+    return (
+      (this.state.hunger ?? 0) > BREED_HUNGER_MIN &&
+      (this.state.cleanliness ?? 100) > BREED_CLEAN_MIN
+    );
+  }
+
+  /**
+   * Tip một lần khi bể lần đầu có cặp cùng loài.
+   * Giải thích cách có cá con trước khi các hint thiếu điều kiện xuất hiện.
+   * Nếu đang mở modal (`uiPaused`) thì nhớ lại và hiện khi đóng.
+   */
+  maybeShowBreedTip() {
+    if (this.state.breedTipSeen && !this.pendingBreedTip) return false;
+    if (!this.hasBreedPair()) return false;
+    if (!this.state.breedTipSeen) {
+      this.state.breedTipSeen = true;
+      this.persist(true);
+    }
+    if (this.uiPaused) {
+      this.pendingBreedTip = true;
+      return true;
+    }
+    this.pendingBreedTip = false;
+    this.breedTipQuiet = 5.5;
+    this.setHint(
+      "Hai bạn cùng loài có thể có bé nếu no, nước sạch và có nhà trên cát",
+      5.5
+    );
+    return true;
+  }
+
+  /** Hiện tip đẻ đã hoãn khi đóng modal. */
+  flushBreedTip() {
+    if (!this.pendingBreedTip) return false;
+    return this.maybeShowBreedTip();
   }
 
   /**
@@ -737,6 +812,9 @@ export class Game {
     if (hasFilter && pad < 25 && stock < 1) return "Miếng lọc sắp hết — mua thêm";
     if (count >= MAX_FISH) return "Bể đầy — thả một bạn về biển";
 
+    const breedLine = this.breedGuideLine();
+    if (breedLine) return breedLine;
+
     const owned = this.state.inventory || {};
     const nextDecor = [...DECORATIONS]
       .filter((item) => !(owned[item.id] > 0))
@@ -747,6 +825,45 @@ export class Game {
     if (nextDecor) return `Mua ${nextDecor.name.toLowerCase()} trong Trang trí — ${nextDecor.price} xu`;
     if (coins < FEED_COST) return "Làm một bài để có xu cho cá ăn";
     return "";
+  }
+
+  /**
+   * Gợi ý tiếp theo khi đã có cặp bố mẹ cùng loài.
+   * Ưu tiên thấp hơn đói / nước bẩn khẩn cấp.
+   */
+  breedGuideLine() {
+    if (!this.hasBreedPair()) return "";
+    if (this.allFish().length >= MAX_FISH) return "";
+    if (!this.homeReady()) {
+      const placed = Array.isArray(this.state.placedDecor) ? this.state.placedDecor.length : 0;
+      const need = Math.max(0, BREED_HOME_MIN - placed);
+      return need > 0
+        ? `Đặt thêm ${need} món lên cát để bố mẹ có nhà`
+        : "Đặt đồ lên cát để bố mẹ có nhà";
+    }
+    if ((this.state.hunger ?? 0) <= BREED_HUNGER_MIN) {
+      return "Cho cá ăn no để bố mẹ có thể có bé";
+    }
+    if ((this.state.cleanliness ?? 100) <= BREED_CLEAN_MIN) {
+      return "Lọc nước trong hơn để bố mẹ có thể có bé";
+    }
+
+    const now = Date.now();
+    const breedAt = this.state.breedAt || {};
+    let bestLeft = null;
+    for (const [speciesId, parents] of this.adultGroups()) {
+      if (parents.length < 2) continue;
+      const last = Number(breedAt[speciesId]) || 0;
+      if (last && now - last < BREED_COOLDOWN_SEC * 1000) continue;
+      const delay = last ? BREED_RETURN_DELAY_SEC : BREED_DELAY_SEC;
+      const waited = this.pairWait[speciesId] || 0;
+      const left = Math.max(0, delay - waited);
+      if (bestLeft == null || left < bestLeft) bestLeft = left;
+    }
+    if (bestLeft == null) return "";
+    if (bestLeft <= 0) return "Bố mẹ sắp có bé rồi…";
+    const mins = Math.max(1, Math.ceil(bestLeft / 60));
+    return `Bố mẹ đang ở bên nhau… ${formatWaitMins(mins)} nữa`;
   }
 
   refreshNextStep() {
@@ -1342,13 +1459,7 @@ export class Game {
   }
 
   tryBreed(step) {
-    const groups = new Map();
-    for (const fish of this.allFish()) {
-      if (!this.isAdult(fish)) continue;
-      const id = fish.state.species;
-      if (!groups.has(id)) groups.set(id, []);
-      groups.get(id).push(fish);
-    }
+    const groups = this.adultGroups();
 
     for (const id of Object.keys(this.pairWait)) {
       if (!groups.has(id) || groups.get(id).length < 2) {
@@ -1360,8 +1471,15 @@ export class Game {
     const hasPair = [...groups.values()].some((parents) => parents.length >= 2);
     if (!hasPair || this.allFish().length >= MAX_FISH) return;
 
+    this.maybeShowBreedTip();
+    if (this.breedTipQuiet > 0) {
+      this.breedTipQuiet = Math.max(0, this.breedTipQuiet - step);
+    }
+    /** Đang hiện / chờ tip lần đầu → đừng chồng hint thiếu nhà / chờ đẻ. */
+    const quiet = this.breedTipQuiet > 0 || this.pendingBreedTip;
+
     if (!this.homeReady()) {
-      if (!this.breedHomeSaid) {
+      if (!quiet && !this.breedHomeSaid) {
         this.breedHomeSaid = true;
         this.setHint("Đặt thêm đồ lên cát để bố mẹ có nhà nhé", 3.2);
         const parent = [...groups.values()].find((parents) => parents.length >= 2)?.[0];
@@ -1374,11 +1492,8 @@ export class Game {
     }
     this.breedHomeSaid = false;
 
-    const careOk =
-      (this.state.hunger ?? 0) > BREED_HUNGER_MIN &&
-      (this.state.cleanliness ?? 100) > BREED_CLEAN_MIN;
-    if (!careOk) {
-      if (!this.breedCareSaid) {
+    if (!this.breedCareOk()) {
+      if (!quiet && !this.breedCareSaid) {
         this.breedCareSaid = true;
         this.setHint("Bố mẹ cần no và nước trong hơn đã", 3.2);
       }
@@ -1396,9 +1511,10 @@ export class Game {
       const delay = last ? BREED_RETURN_DELAY_SEC : BREED_DELAY_SEC;
       this.pairWait[speciesId] = (this.pairWait[speciesId] || 0) + step;
       if (this.pairWait[speciesId] < delay) {
-        if (!this.nestSaid[speciesId]) {
+        if (!quiet && !this.nestSaid[speciesId]) {
           this.nestSaid[speciesId] = true;
-          this.setHint("Bố mẹ đang ở bên nhau…", 3.2);
+          const mins = Math.max(1, Math.ceil((delay - this.pairWait[speciesId]) / 60));
+          this.setHint(`Bố mẹ đang ở bên nhau… ${formatWaitMins(mins)} nữa`, 3.2);
           this.sayFrom(parents[0], DIALOGUE.nesting, {
             category: "nesting",
             categoryCooldown: 30,
@@ -1408,6 +1524,95 @@ export class Game {
       }
       this.spawnBrood(speciesId, parents);
     }
+  }
+
+  /**
+   * Checklist cho modal Mua cá: từng điều kiện đẻ và trạng thái.
+   * @returns {{ ok: boolean, wait?: boolean, text: string }[]}
+   */
+  breedChecklist() {
+    const groups = this.adultGroups();
+    let pairOk = false;
+    let pairName = "";
+    for (const [speciesId, parents] of groups) {
+      if (parents.length >= 2) {
+        pairOk = true;
+        pairName = getSpecies(speciesId)?.name || "cùng loài";
+        break;
+      }
+    }
+    const placed = Array.isArray(this.state.placedDecor) ? this.state.placedDecor.length : 0;
+    const homeOk = placed >= BREED_HOME_MIN;
+    const hungerOk = (this.state.hunger ?? 0) > BREED_HUNGER_MIN;
+    const cleanOk = (this.state.cleanliness ?? 100) > BREED_CLEAN_MIN;
+    const full = this.allFish().length >= MAX_FISH;
+    const items = [
+      {
+        ok: pairOk,
+        text: pairOk
+          ? `Có hai cá ${pairName} trưởng thành`
+          : "Cần hai cá trưởng thành cùng loài",
+      },
+      {
+        ok: homeOk,
+        text: homeOk
+          ? `Đã có nhà trên cát (${placed} món)`
+          : `Đặt ${BREED_HOME_MIN} món trang trí lên cát (${placed}/${BREED_HOME_MIN})`,
+      },
+      {
+        ok: hungerOk,
+        text: hungerOk ? "Cá đang no" : "Cho cá ăn no hơn",
+      },
+      {
+        ok: cleanOk,
+        text: cleanOk ? "Nước đủ trong" : "Lọc nước trong hơn",
+      },
+    ];
+
+    if (full) {
+      items.push({ ok: false, text: "Bể đầy — thả một bạn về biển để có chỗ" });
+      return items;
+    }
+
+    if (pairOk && homeOk && hungerOk && cleanOk) {
+      const now = Date.now();
+      const breedAt = this.state.breedAt || {};
+      let waiting = false;
+      let cooling = false;
+      let mins = 0;
+      for (const [speciesId, parents] of groups) {
+        if (parents.length < 2) continue;
+        const last = Number(breedAt[speciesId]) || 0;
+        if (last && now - last < BREED_COOLDOWN_SEC * 1000) {
+          cooling = true;
+          const leftMs = BREED_COOLDOWN_SEC * 1000 - (now - last);
+          mins = Math.max(1, Math.ceil(leftMs / 60000));
+          break;
+        }
+        const delay = last ? BREED_RETURN_DELAY_SEC : BREED_DELAY_SEC;
+        const left = Math.max(0, delay - (this.pairWait[speciesId] || 0));
+        waiting = true;
+        mins = left <= 0 ? 0 : Math.max(1, Math.ceil(left / 60));
+        break;
+      }
+      if (cooling) {
+        items.push({
+          ok: false,
+          wait: true,
+          text: `Bố mẹ đang nghỉ — ${formatWaitMins(mins)} nữa mới đẻ tiếp`,
+        });
+      } else if (waiting && mins > 0) {
+        items.push({
+          ok: false,
+          wait: true,
+          text: `Đang chờ… ${formatWaitMins(mins)} (giữ game mở)`,
+        });
+      } else if (waiting) {
+        items.push({ ok: true, wait: true, text: "Sắp có cá con rồi…" });
+      }
+    }
+
+    return items;
   }
 
   spawnBrood(speciesId, parents) {

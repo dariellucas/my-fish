@@ -1,7 +1,7 @@
 # My Fish — Kỹ thuật
 
 > Cập nhật khi đổi stack, cấu trúc file, hoặc cách lưu dữ liệu.  
-> Lần rà soát gần nhất: 2026-12-10 (state lọc nước)
+> Lần rà soát gần nhất: 2026-12-16 (breedTipSeen + hướng dẫn đẻ)
 
 ## Stack
 
@@ -62,6 +62,7 @@ Fish-app/
 
 - Key: `my-fish-v1`
 - Load: [`js/storage.js`](../js/storage.js) — merge `DEFAULT_STATE`, clamp hunger/mood/growth/`cleanliness`/`padLife`, mặc định `coins` / `completedJobs` / `hasFilter: false` / `filterPads: 0` nếu thiếu (bể cũ bắt đầu nước sạch, chưa có máy)
+- `coachStep` thiếu → `3` (đã xem hết gợi ý lần đầu). `breedTipSeen` thiếu → `true` (không spam tip đẻ cho save cũ)
 
 ## Ghi chú iPad
 

@@ -1,6 +1,6 @@
 :root {
-  --bg-deep: #0a4a6e;
-  --bg-mid: #12709a;
+  --bg-deep: #0e6aaa;
+  --bg-mid: #2ec4f0;
   --foam: #e8f7ff;
   --ink: #0d2b3a;
   --accent: #ff8a4c;
@@ -27,8 +27,8 @@ html, body {
   font-family: "Nunito", system-ui, sans-serif;
   color: var(--ink);
   background:
-    radial-gradient(120% 80% at 50% 0%, #1a8bb8 0%, transparent 55%),
-    linear-gradient(180deg, #0d5f88 0%, #07405f 100%);
+    radial-gradient(120% 80% at 50% 0%, #4ad4ff 0%, transparent 55%),
+    linear-gradient(180deg, #1aa0d8 0%, #0b5f98 100%);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -190,7 +190,7 @@ html, body {
   width: 100%;
   height: auto;
   border-radius: 18px;
-  background: linear-gradient(180deg, #7fd0ef, #2f8fb8);
+  background: linear-gradient(180deg, #9ee8ff, #2ab4e8 55%, #1878c8);
   display: block;
 }
 
@@ -1089,6 +1089,73 @@ html, body {
   font-size: 0.95rem;
   font-weight: 800;
   color: #355868;
+}
+
+.breed-guide {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px solid #d5ebf5;
+  background: #f4fbff;
+  border-radius: 16px;
+}
+
+.breed-guide-title {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #355868;
+}
+
+.breed-checklist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.breed-check {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: #4a6b7a;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.breed-check::before {
+  content: "○";
+  flex: none;
+  color: #8aa8b8;
+  font-weight: 800;
+}
+
+.breed-check.ok {
+  color: #2f6b4f;
+}
+
+.breed-check.ok::before {
+  content: "✓";
+  color: #2f9d6a;
+}
+
+.breed-check.wait {
+  color: #8a6a2a;
+}
+
+.breed-check.wait::before {
+  content: "…";
+  color: #c49a3a;
+}
+
+.breed-guide-note {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #5a7a8a;
+  line-height: 1.35;
 }
 
 .reset-warn {

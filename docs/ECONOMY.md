@@ -1,7 +1,7 @@
 # My Fish — Kinh tế & Job
 
 > Cập nhật khi đổi giá xu, thưởng job, hoặc nội dung bài.  
-> Lần rà soát gần nhất: 2026-12-11 (thả về biển không cộng xu)  
+> Lần rà soát gần nhất: 2026-12-16 (bể mới không có đồ trang trí sẵn)  
 > Nguồn số: [`js/config.js`](../js/config.js), [`js/jobs.js`](../js/jobs.js)
 
 ## Xu
@@ -38,6 +38,10 @@
 | Mua Rương | **-40** |
 | Mua Vòm đá | **-50** |
 | Mua Lâu đài | **-60** |
+| Mua Sò ngọc / Cỏ biển / Cây tím / Cây lá (ảnh) | **-28…-32** |
+| Mua Mỏ neo / Biển chào / Mũ lặn / Cầu đá / Cối xay (ảnh) | **-36…-46** |
+| Mua Cột đá / Cột đổ / Rương vàng / Hang đá (ảnh) | **-48…-58** |
+| Mua Tàu đắm / Lâu đài rêu / Rạn san hô / Tàu ngầm / Lâu đài 3D (ảnh) | **-70…-95** |
 
 Hằng số:
 
@@ -52,6 +56,8 @@ Hằng số:
 Mua thêm một con trong cửa hàng tốn **200** xu và cá vào bể đã lớn. Cá con đẻ trong bể không tốn xu, mỗi lần một con, và **không thay cho việc mua** — muốn đúng loài, đúng màu thì vẫn trả xu. Thả một con về biển cũng **không cộng xu**; chỉ mở chỗ trong bể. Nhịp đẻ và thói quen ở [GAME.md](GAME.md).
 
 ## Trang trí bể
+
+Bể mới chỉ có bãi cát. Rong, đá và mọi món khác không có sẵn — phải mua rồi đặt.
 
 1. Nút **Trang trí** (header) → modal **Cửa hàng** / **Sắp đặt**
 2. **Mua** trừ xu (`Game.spendCoins` / `buyDecoration`) → cộng vào `state.inventory`

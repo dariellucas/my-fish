@@ -181,14 +181,18 @@
         </div>
 
         <div id="decor-shop-view">
-          <p id="decor-shop-blurb" class="work-sub">Mua đồ cho bể cá</p>
+          <p id="decor-shop-blurb" class="work-sub">
+            Mua đồ cho bể — đặt ít nhất 2 món lên cát để bố mẹ có nhà.
+          </p>
           <p id="decor-coins-line" class="decor-coins-line">Bạn có 0 xu</p>
           <button id="btn-decor-earn" class="btn ghost dark decor-earn" type="button">Làm bài để có thêm xu</button>
           <div id="decor-shop-list" class="job-list"></div>
         </div>
 
         <div id="decor-arrange-view" class="hidden">
-          <p id="decor-arrange-blurb" class="work-sub">Chọn món rồi đặt lên cát.</p>
+          <p id="decor-arrange-blurb" class="work-sub">
+            Đặt ít nhất 2 món lên cát để bố mẹ có nhà — rồi mới có cá con.
+          </p>
           <div id="decor-inventory-list" class="job-list"></div>
           <div class="decor-arrange-actions">
             <button id="btn-enter-arrange" class="btn primary" type="button">Vào sắp đặt trên bể</button>
@@ -207,6 +211,13 @@
         <div class="fish-shop-body">
           <p id="fish-shop-blurb" class="work-sub">Chọn bạn mới cho bể</p>
           <p id="fish-shop-coins" class="decor-coins-line">Bạn có 0 xu</p>
+          <div id="breed-guide" class="breed-guide" aria-live="polite">
+            <p class="breed-guide-title">Muốn có cá con?</p>
+            <ul id="breed-checklist" class="breed-checklist"></ul>
+            <p class="breed-guide-note">
+              Mua để chọn loài và màu. Cá con sinh trong bể không tốn xu nếu chăm tốt.
+            </p>
+          </div>
           <canvas id="fish-shop-preview" width="320" height="96" aria-hidden="true"></canvas>
           <label class="field">
             <span>Tên cá mới</span>

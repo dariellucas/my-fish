@@ -1099,8 +1099,8 @@ export function drawFishPreview(canvas, speciesId, color, growth = 0.7, hunger =
   ctx.clearRect(0, 0, w, h);
 
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, "#8fdfff");
-  bg.addColorStop(1, "#2f8fb8");
+  bg.addColorStop(0, "#9ee8ff");
+  bg.addColorStop(1, "#1f8fd0");
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
