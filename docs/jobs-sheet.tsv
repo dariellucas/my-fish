@@ -1,31 +1,121 @@
 id	type	reward	title	story	prompt	mode	choice1	choice2	choice3	choice4	answer	answers
-math-1	math	15	Phóng tên lửa lên Mặt Trăng	Các nhà khoa học vũ trụ cần tính nhanh trước khi đếm ngược!	12 + 7 = ?	choice	17	18	19	16	19	19
-math-2	math	15	Đếm nhiên liệu tên lửa	Kho chứa còn thiếu một phép tính nhỏ.	25 - 8 = ?	choice	16	17	18	15	17	17
-math-3	math	15	Số ghế trên tàu vũ trụ	Phi hành đoàn cần biết còn bao nhiêu chỗ trống.	9 + 14 = ?	type					23	23
-math-4	math	15	Tính sao trên bản đồ	Kính thiên văn bị mờ — giúp đếm giúp nhé!	30 - 12 = ?	choice	16	18	20	22	18	18
-math-5	math	15	Nạp pin robot	Robot cần đúng số pin để khởi động.	6 + 6 + 6 = ?	choice	16	18	20	12	18	18
-math-6	math	15	Đếm bọt khí trong bể	Trạm nghiên cứu cá… trên không gian!	40 - 15 = ?	type					25	25
-math-7	math	15	Tọa độ hành tinh	Nhập đúng tổng để khóa tọa độ.	18 + 9 = ?	choice	26	27	28	29	27	27
-math-8	math	15	Chia kẹo cho phi hành gia	Mỗi người một ít — còn lại bao nhiêu?	50 - 23 = ?	type					27	27
-math-9	math	15	Tốc độ tàu nhỏ	Cộng hai số tốc độ để kiểm tra an toàn.	11 + 22 = ?	choice	32	33	34	31	33	33
-math-10	math	15	Ngày phóng tên lửa	Hôm nay là ngày… bao nhiêu?	100 - 45 = ?	choice	55	65	45	54	55	55
-tr-1	translate	20	Người ngoài hành tinh cần từ điển	Alien muốn nói chuyện với Trái Đất. Dịch giúp từ này!	Dịch sang tiếng Anh: cá	choice	cat	fish	bird	dog	fish	fish
-tr-2	translate	20	Radio vũ trụ bị nhiễu	Cần đúng từ tiếng Anh để mở kênh.	Dịch sang tiếng Anh: nước	type					water	water
-tr-3	translate	20	Thiệp chào từ Sao Hỏa	Viết giúp một từ màu sắc.	Dịch sang tiếng Anh: đỏ	choice	blue	green	red	yellow	red	red
-tr-4	translate	20	Dạy robot nói chuyện	Robot đang học tiếng Anh cơ bản.	Dịch sang tiếng Anh: xin chào	type					hello	hello|hi
-tr-5	translate	20	Menu nhà hàng vũ trụ	Thêm món vào thực đơn tiếng Anh.	Dịch sang tiếng Anh: táo	choice	apple	orange	banana	grape	apple	apple
-tr-6	translate	20	Bản đồ đại dương	Ghi chú tiếng Anh trên bản đồ.	Dịch sang tiếng Anh: biển	type					sea	sea|ocean
-tr-7	translate	20	Thư cảm ơn alien	Họ muốn hiểu câu này.	Dịch sang tiếng Anh: cảm ơn	choice	sorry	please	thanks	bye	thanks	thanks
-tr-8	translate	20	Bảng tên thú cưng	Dịch tên loài vật nhỏ.	Dịch sang tiếng Anh: mèo	type					cat	cat
-tr-9	translate	20	Bài hát Trái Đất	Một câu ngắn để hát cùng alien.	Dịch sang tiếng Anh: tôi yêu bạn	type					i love you	i love you|i love u
-tr-10	translate	20	Đèn tín hiệu màu	Chọn đúng màu tiếng Anh.	Dịch sang tiếng Anh: xanh dương	choice	green	blue	purple	black	blue	blue
-quiz-1	quiz	18	Câu đố của thủy thần	Thủy thần muốn kiểm tra sự thông minh của bạn!	Con gì kêu gáy sáng sớm?	choice	Mèo	Gà trống	Cá	Vịt	Gà trống	Gà trống
-quiz-2	quiz	18	Đoán từ: dưới nước	Gợi ý: bơi, có vây, sống trong bể.	Đó là con gì? (gõ tiếng Việt)	type					cá	cá|ca
-quiz-3	quiz	18	Câu đố nhà khoa học	Họ cười toe toét khi có đáp án đúng.	Cái gì càng lấy càng lớn? (gợi ý: lỗ)	choice	Cái túi	Cái lỗ	Cái hộp	Cái bàn	Cái lỗ	Cái lỗ
-quiz-4	quiz	18	Đoán từ: bầu trời	Ban đêm lấp lánh…	Đó là gì? (gõ: ngôi sao / sao)	type					sao	sao|ngôi sao|ngoi sao
-quiz-5	quiz	18	Đố vui lớp 2	Một câu đố vui để khởi động đầu óc.	Con gì mang chữ cái đi khắp nơi?	choice	Con kiến	Con ong	Con voi	Con ngựa	Con ong	Con ong
-quiz-6	quiz	18	Đoán từ: uống mỗi ngày	Trong suốt, không màu, rất cần cho cá và người.	Đó là gì?	type					nước	nước|nuoc
-quiz-7	quiz	18	Câu đố quả bóng	Giống trò chơi với cá của bạn!	Quả gì không ăn được nhưng hay chơi?	choice	Quả bóng	Quả táo	Quả cam	Quả lê	Quả bóng	Quả bóng
-quiz-8	quiz	18	Đoán từ: mùa nóng	Trời nắng, thích kem và biển.	Đó là mùa gì?	type					hè	hè|mùa hè|he|mua he
-quiz-9	quiz	18	Đố vui số đếm	Alien cũng thích đếm!	Số nào lớn hơn: 19 hay 91?	choice	19	91	Bằng nhau	Không biết	91	91
-quiz-10	quiz	18	Đoán từ: bạn tốt của cá	Người cho cá ăn và chơi bóng cùng cá.	Đó là ai? (gợi ý: bạn)	type					bạn	bạn|ban|người bạn|ban be|bạn bè
+math-1	math	15	Phóng tên lửa lên Mặt Trăng	Các nhà khoa học vũ trụ cần bạn tính giúp trước khi phóng tên lửa.	12 + 7 = ?	choice	17	18	19	16	19	19
+math-2	math	15	Nhiên liệu cho tên lửa	Kho có 25 thùng nhiên liệu. Tên lửa lấy đi 8 thùng. Kho còn lại bao nhiêu thùng?	25 - 8 = ?	choice	16	17	18	15	17	17
+math-3	math	15	Ghế trên tàu vũ trụ	Khoang A có 9 ghế, khoang B có 14 ghế. Tàu có tất cả bao nhiêu ghế?	9 + 14 = ?	type					23	23
+math-4	math	15	Đếm sao trên bản đồ	Bản đồ có 30 ngôi sao. Bạn đã tô màu 12 ngôi sao. Còn bao nhiêu ngôi sao chưa tô?	30 - 12 = ?	choice	16	18	20	22	18	18
+math-5	math	15	Pin cho robot	Mỗi robot cần 6 cục pin. Có 3 robot. Cần tất cả bao nhiêu cục pin?	6 + 6 + 6 = ?	choice	16	18	20	12	18	18
+math-6	math	15	Bọt khí trong bể	Trong bể có 40 bọt khí. Có 15 bọt khí đã vỡ. Còn lại bao nhiêu bọt khí?	40 - 15 = ?	type					25	25
+math-7	math	15	Đếm hành tinh nhỏ	Có 18 hành tinh màu xanh và 9 hành tinh màu cam. Có tất cả bao nhiêu hành tinh?	18 + 9 = ?	choice	26	27	28	29	27	27
+math-8	math	15	Kẹo của phi hành gia	Có 50 viên kẹo. Phi hành gia đã ăn 23 viên. Còn lại bao nhiêu viên kẹo?	50 - 23 = ?	type					27	27
+math-9	math	15	Hai chuyến tàu nhỏ	Chuyến sáng có 11 hành khách, chuyến chiều có 22 hành khách. Cả hai chuyến có bao nhiêu hành khách?	11 + 22 = ?	choice	32	33	34	31	33	33
+math-10	math	15	Ngọc trai trong kho	Kho có 100 viên ngọc trai. Cá đã lấy đi 45 viên. Còn lại bao nhiêu viên ngọc trai?	100 - 45 = ?	choice	55	65	45	54	55	55
+tr-1	translate	20	Từ điển cho alien	Alien muốn học tiếng Anh. Giúp bạn ấy dịch từ này nhé!	Dịch sang tiếng Anh: cá	choice	cat	fish	bird	dog	fish	fish
+tr-2	translate	20	Radio vũ trụ	Radio chỉ bật khi bạn gõ đúng một từ tiếng Anh.	Dịch sang tiếng Anh: nước	type					water	water
+tr-3	translate	20	Thiệp từ Sao Hỏa	Chọn từ tiếng Anh chỉ màu sắc.	Dịch sang tiếng Anh: đỏ	choice	blue	green	red	yellow	red	red
+tr-4	translate	20	Dạy robot nói chuyện	Robot đang học chào hỏi bằng tiếng Anh.	Dịch sang tiếng Anh: xin chào	type					hello	hello|hi
+tr-5	translate	20	Thực đơn nhà hàng vũ trụ	Thêm tên món ăn tiếng Anh vào thực đơn.	Dịch sang tiếng Anh: táo	choice	apple	orange	banana	grape	apple	apple
+tr-6	translate	20	Bản đồ biển	Viết tên tiếng Anh lên bản đồ.	Dịch sang tiếng Anh: biển	type					sea	sea|ocean
+tr-7	translate	20	Thư cảm ơn alien	Alien muốn nói cảm ơn bằng tiếng Anh. Chọn câu đúng nhé!	Dịch sang tiếng Anh: cảm ơn	choice	sorry	please	thank you	bye	thank you	thank you
+tr-8	translate	20	Tên thú cưng	Dịch tên một con vật nhỏ nuôi trong nhà.	Dịch sang tiếng Anh: mèo	type					cat	cat
+tr-9	translate	20	Bài hát Trái Đất	Alien muốn hát một câu tiếng Anh cùng bạn.	Dịch sang tiếng Anh: tôi yêu bạn	type					i love you	i love you|i love you.|i love u
+tr-10	translate	20	Đèn tín hiệu màu	Chọn đúng tên màu bằng tiếng Anh.	Dịch sang tiếng Anh: xanh dương	choice	green	blue	purple	black	blue	blue
+quiz-1	quiz	18	Câu đố của thủy thần	Thủy thần muốn xem bạn có thông minh không!	Con gì gáy ò ó o vào sáng sớm?	choice	Mèo	Gà trống	Cá	Vịt	Gà trống	Gà trống
+quiz-2	quiz	18	Con gì biết bơi?	Bạn cá nhỏ đang chơi đố vui với bạn.	Con gì có vây, bơi trong nước? (gõ tên con vật)	type					cá	cá|ca|con cá
+quiz-3	quiz	18	Đào cát bên bờ biển	Bạn nhỏ đang dùng xẻng đào cát.	Khi em đào cát, cái gì càng đào càng to ra?	choice	Cái túi	Cái hộp	Cái lỗ	Cái bàn	Cái lỗ	Cái lỗ
+quiz-4	quiz	18	Trên bầu trời đêm	Ban đêm, bạn nhìn lên trời và thấy nhiều ánh sáng nhỏ.	Ban đêm, trên trời có nhiều chấm sáng lấp lánh. Đó là gì? (gõ tên)	type					sao	sao|ngôi sao|ngoi sao|các ngôi sao|những ngôi sao
+quiz-5	quiz	18	Đố vui về con vật	Một câu đố vui để khởi động đầu óc.	Con gì bay đi hút mật hoa và làm ra mật ngọt?	choice	Con kiến	Con voi	Con ong	Con ngựa	Con ong	Con ong
+quiz-6	quiz	18	Cái gì trong suốt?	Cá bơi trong đó, người uống mỗi ngày.	Trong suốt, không có màu, cá sống trong đó và em uống mỗi ngày. Đó là gì?	type					nước	nước|nuoc
+quiz-7	quiz	18	Quả gì để chơi?	Cá của bạn rất thích trò chơi này.	Quả gì không ăn được nhưng hay chơi?	choice	Quả táo	Quả cam	Quả bóng	Quả lê	Quả bóng	Quả bóng
+quiz-8	quiz	18	Mùa đi biển	Mùa này trời rất nắng và nóng.	Trời nắng nóng, được nghỉ học, đi biển ăn kem. Đó là mùa gì?	type					hè	hè|mùa hè|he|mua he|hạ|mùa hạ
+quiz-9	quiz	18	Số nào lớn hơn?	Hai bạn cá so sánh số vỏ sò của mình.	Số nào lớn hơn: 19 hay 91?	choice	19	Bằng nhau	91	Không so sánh được	91	91
+quiz-10	quiz	18	Con gì bò ngang?	Bạn đang đi dạo trên bãi cát.	Con gì có mai cứng, hai càng to, hay bò ngang trên cát?	type					cua	cua|con cua
+math-11	math	15	Tính nhiên liệu cho trạm vũ trụ	Trạm cần cộng hai thùng nhiên liệu trước khi cất cánh.	47 + 25 = ?	choice	62	72	71	73	72	72
+math-12	math	15	Số bóng đèn trong bể	Bạn thợ điện đã dùng bớt một số bóng đèn.	63 - 28 = ?	choice	45	34	35	36	35	35
+math-13	math	15	Đếm sò trên bãi cát	Hai nhóm sò gộp lại — tổng là bao nhiêu?	38 + 46 = ?	type					84	84
+math-14	math	15	Kho thức ăn cho cá	Lấy bớt một phần thức ăn ra khỏi kho.	91 - 37 = ?	type					54	54
+math-15	math	15	Đếm bong bóng biển	Hai đàn cá thổi bong bóng cùng lúc.	56 + 19 = ?	choice	65	74	76	75	75	75
+math-16	math	15	Số bí ẩn của robot	Robot làm rơi mất một số — tìm giúp nhé!	? + 15 = 40. Số cần tìm là?	choice	15	25	35	55	25	25
+math-17	math	15	Mật mã hang động	Điền đúng số vào chỗ trống để mở cửa hang.	70 - ? = 45. Số cần tìm là?	type					25	25
+math-18	math	15	Đội tàu ngầm nhỏ	Mỗi tàu có 2 phi công, có 6 tàu.	2 × 6 = ?	choice	8	10	12	14	12	12
+math-19	math	15	Bảng nhân của thủy thần	Thủy thần chỉ thích các phép nhân với 5.	5 × 7 = ?	type					35	35
+math-20	math	15	Chia bánh cho đội cá	Có 10 chiếc bánh chia đều cho 2 bạn cá.	10 : 2 = ?	choice	4	5	6	8	5	5
+math-21	math	15	Chia đều sao biển	Chia 45 con sao biển vào 5 bể nhỏ, mỗi bể bằng nhau.	45 : 5 = ?	type					9	9
+math-22	math	15	Số liền sau trên bản đồ sao	Con tàu bay đến số tiếp theo.	Số liền sau của 79 là số nào?	choice	78	80	89	70	80	80
+math-23	math	15	Số liền trước của cửa hang	Lùi lại một bước trên dãy số.	Số liền trước của 60 là số nào?	choice	59	61	50	69	59	59
+math-24	math	15	Tìm kho báu lớn nhất	Kho báu nào có nhiều ngọc trai nhất?	Số nào lớn nhất: 58, 85, 49 hay 76?	choice	58	49	85	76	85	85
+math-25	math	15	Số chẵn của hải tặc	Cướp biển chỉ nhận những rương có số chẵn.	Số nào là số chẵn?	choice	17	23	45	30	30	30
+math-26	math	15	So sánh hai con tàu	Số hiệu tàu nào lớn hơn?	So sánh 37 và 73. Chọn đáp án đúng:	choice	37 > 73	37 = 73	37 < 73	Không so sánh được	37 < 73	37 < 73
+math-27	math	15	Thước đo của nhà khoa học	Đổi đơn vị độ dài để vẽ bản đồ.	1 dm = ? cm	choice	1	10	100	5	10	10
+math-28	math	15	Cuộn dây thả neo	Một sợi dây dài 1 mét.	1 m = ? cm (gõ số)	type					100	100
+math-29	math	15	Cân thức ăn cho cá	Cộng khối lượng hai túi thức ăn.	3 kg + 4 kg = ?	choice	6 kg	7 kg	8 kg	12 kg	7 kg	7 kg
+math-30	math	15	Đổ nước vào bể	Hai xô nước đổ chung vào một bể.	15 lít + 9 lít = ? lít (gõ số)	type					24	24|24 lít
+math-31	math	15	Đồng hồ trên tàu vũ trụ	Phi hành gia cần đọc giờ thật nhanh.	Kim ngắn chỉ số 3, kim dài chỉ số 12. Đồng hồ chỉ mấy giờ?	choice	12 giờ	3 giờ	6 giờ	9 giờ	3 giờ	3 giờ
+math-32	math	15	Một ngày trên Trái Đất	Alien muốn biết một ngày đêm dài bao lâu.	Một ngày có bao nhiêu giờ?	choice	12 giờ	30 giờ	24 giờ	60 giờ	24 giờ	24 giờ
+math-33	math	15	Lịch của cá thần	Cá thần đang xem lịch năm mới.	Tháng 1 có bao nhiêu ngày?	choice	28 ngày	30 ngày	31 ngày	29 ngày	31 ngày	31 ngày
+math-34	math	15	Bể cá của trạm nghiên cứu	Mỗi bể có 5 con cá, trạm có 4 bể như vậy.	Có tất cả bao nhiêu con cá?	type					20	20
+math-35	math	15	Kẹo của Lan	Lan có 24 cái kẹo, mẹ cho thêm 15 cái.	Lan có tất cả bao nhiêu cái kẹo?	choice	29	39	38	49	39	39
+math-36	math	15	Thả cá về biển	Bể có 45 con cá, 18 con được thả về biển.	Bể còn lại bao nhiêu con cá?	type					27	27
+math-37	math	15	Bi của Bình và Nam	Bình có 32 viên bi, Nam có nhiều hơn Bình 9 viên bi.	Nam có bao nhiêu viên bi?	choice	40	42	41	23	41	41
+math-38	math	15	Nhãn vở của Minh	Hòa có 50 nhãn vở, Minh có ít hơn Hòa 14 nhãn vở.	Minh có bao nhiêu nhãn vở?	type					36	36
+math-39	math	15	Hình của cửa sổ tàu	Cửa sổ tàu vũ trụ là hình tứ giác.	Hình tứ giác có mấy cạnh?	choice	3	5	6	4	4	4
+math-40	math	15	Đường gấp khúc của tên lửa	Đường gấp khúc ABC có AB = 12 cm, BC = 15 cm.	Độ dài đường gấp khúc ABC là bao nhiêu cm? (gõ số)	type					27	27|27 cm
+vn-1	vietnamese	18	Sách của nhà thám hiểm	Viết đúng chính tả để mở cuốn sách thần kỳ.	Điền s hay x: …ách vở	choice	x	s			s	s
+vn-2	vietnamese	18	Phương tiện của cá nhỏ	Một bạn cá muốn đạp xe đi học.	Điền s hay x: …e đạp (gõ s hoặc x)	type					x	x
+vn-3	vietnamese	18	Chú trâu ở bờ biển	Con vật to khỏe, hay cày ruộng.	Điền ch hay tr: con …âu	choice	ch	tr			tr	tr
+vn-4	vietnamese	18	Chai thư trôi trên sóng	Có một lá thư trong chai nước.	Điền ch hay tr: …ai nước (gõ ch hoặc tr)	type					ch	ch
+vn-5	vietnamese	18	Gia đình nhà cá	Cả nhà cá quây quần bên nhau.	Điền r, d hay gi: …a đình	choice	r	d	gi		gi	gi
+vn-6	vietnamese	18	Rổ rau của đầu bếp	Đầu bếp vũ trụ đang chuẩn bị bữa tối.	Điền r, d hay gi: …ổ rau (gõ chữ cái)	type					r	r
+vn-7	vietnamese	18	Giọt nước mắt cá voi	Cá voi xúc động vì được cảm ơn.	Điền l hay n: …ước mắt	choice	l	n			n	n
+vn-8	vietnamese	18	Chú lợn ở nông trại	Chú lợn béo tròn, hay ủn ỉn.	Điền l hay n: con …ợn (gõ l hoặc n)	type					l	l
+vn-9	vietnamese	18	Chiếc ghế của thuyền trưởng	Ghế gỗ chắc chắn đặt trên boong tàu.	Điền g hay gh: …ế gỗ	choice	g	gh			gh	gh
+vn-10	vietnamese	18	Gạo thơm cho đội thám hiểm	Mùi thơm bay khắp phòng bếp.	Điền g hay gh: …ạo thơm (gõ g hoặc gh)	type					g	g
+vn-11	vietnamese	18	Kỳ nghỉ hè bên bờ biển	Cả lớp chuẩn bị đi biển chơi.	Điền ng hay ngh: …ỉ hè	choice	ng	ngh			ngh	ngh
+vn-12	vietnamese	18	Quả cam của thủy thần	Thủy thần mời bạn ăn một quả cam.	Điền c, k hay q: …uả cam	choice	c	k	q		q	q
+vn-13	vietnamese	18	Kính chào thuyền trưởng	Một lời chào lễ phép trên tàu.	Điền c hay k: …ính chào (gõ c hoặc k)	type					k	k
+vn-14	vietnamese	18	Nghỉ ngơi sau chuyến bay	Phi hành gia cần nghỉ ngơi.	Từ nào viết đúng chính tả?	choice	nghĩ ngơi	ngỉ ngơi	nghỉ ngơi	ngĩ ngơi	nghỉ ngơi	nghỉ ngơi
+vn-15	vietnamese	18	Chiếc thang lên tàu	Cần một chiếc thang để leo lên boong.	Điền an hay ang: cái th… (dùng để trèo lên cao)	choice	an	ang			ang	ang
+vn-16	vietnamese	18	Đừng lo, bình yên!	Cá mẹ trấn an cá con khi có sóng lớn.	Điền iên hay yên: … tâm (không lo lắng). Gõ vần cần điền.	type					yên	yên|yen
+vn-17	vietnamese	18	Tháp canh và hố sâu	Hai từ trái nghĩa của nhau.	Từ trái nghĩa với "cao" là từ nào?	choice	dài	thấp	to	nhanh	thấp	thấp
+vn-18	vietnamese	18	Nước biển mùa đông	Mùa nào nước biển cũng có đặc điểm riêng.	Từ trái nghĩa với "nóng" là từ nào?	choice	ấm	nắng	lạnh	khô	lạnh	lạnh
+vn-19	vietnamese	18	Em bé cá khóc nhè	Làm sao để bé cá vui lên?	Từ trái nghĩa với "khóc" là gì? (gõ một từ)	type					cười	cười|cuoi
+vn-20	vietnamese	18	Học trò chăm chỉ	Bạn cá nhỏ luôn làm bài đầy đủ.	Từ nào cùng nghĩa với "chăm chỉ"?	choice	lười biếng	siêng năng	vội vàng	ồn ào	siêng năng	siêng năng
+vn-21	vietnamese	18	Cá voi khổng lồ	Tìm từ có nghĩa giống từ "to".	Từ nào cùng nghĩa với "to"?	choice	nhỏ	ngắn	bé	lớn	lớn	lớn
+vn-22	vietnamese	18	Hoạt động dưới đại dương	Tìm từ nói về việc làm của các bạn cá.	Từ nào chỉ hoạt động?	choice	con cá	xanh biếc	bơi lội	bể nước	bơi lội	bơi lội
+vn-23	vietnamese	18	Đồ vật trên tàu	Tìm từ chỉ một đồ vật.	Từ nào chỉ sự vật?	choice	chạy	cái bàn	đẹp	vui vẻ	cái bàn	cái bàn
+vn-24	vietnamese	18	Màu sắc dưới biển	Tìm từ nói về đặc điểm của người hoặc vật.	Từ nào chỉ đặc điểm?	choice	ăn cơm	quyển vở	đọc sách	xinh đẹp	xinh đẹp	xinh đẹp
+vn-25	vietnamese	18	Chú cá lạc nhóm	Một từ không cùng nhóm với các từ còn lại.	Tìm từ khác nhóm với các từ còn lại: cá, tôm, bàn, cua	choice	cá	tôm	bàn	cua	bàn	bàn
+vn-26	vietnamese	18	Dấu câu trong lá thư	Cuối mỗi câu cần đúng dấu.	Câu "Bạn tên là gì" cần điền dấu gì ở cuối câu?	choice	Dấu chấm (.)	Dấu chấm hỏi (?)	Dấu chấm than (!)	Dấu phẩy (,)	Dấu chấm hỏi (?)	Dấu chấm hỏi (?)
+vn-27	vietnamese	18	Viết hoa đầu câu	Thủy thần kiểm tra cách viết hoa của bạn.	Câu nào viết đúng quy tắc viết hoa?	choice	hôm nay, em đi học.	hôm Nay em đi học.	Hôm Nay Em Đi Học.	Hôm nay, em đi học.	Hôm nay, em đi học.	Hôm nay, em đi học.
+vn-28	vietnamese	18	Địa danh trên bản đồ	Tên riêng của địa danh phải viết hoa.	Tên riêng nào viết đúng?	choice	hà nội	Hà nội	Hà Nội	hà Nội	Hà Nội	Hà Nội
+vn-29	vietnamese	18	Xếp câu cho cá	Sắp xếp các từ thành câu có nghĩa.	Chọn câu được sắp xếp đúng từ: cá – bơi lội – trong – bể	choice	Bể trong cá bơi lội.	Trong bơi cá bể lội.	Lội bể cá bơi trong.	Cá bơi lội trong bể.	Cá bơi lội trong bể.	Cá bơi lội trong bể.
+vn-30	vietnamese	18	Ngày và đêm	Điền từ trái nghĩa để hoàn thành câu.	Ngày thì sáng, đêm thì … (gõ một từ)	type					tối	tối|toi
+sci-1	science	18	Bạn bạch tuộc kỳ lạ	Bạch tuộc sống dưới đáy biển, có tám cái tay dài.	Bạch tuộc có mấy quả tim?	choice	1	2	3	8	3	3
+sci-2	science	18	Con cá khổng lồ	Có một loài cá to bằng cả chiếc xe buýt!	Loài cá lớn nhất thế giới là loài nào?	choice	Cá voi xanh	Cá mập trắng	Cá ngừ	Cá mập voi	Cá mập voi	Cá mập voi
+sci-3	science	18	Chim hồng hạc màu hồng	Chim hồng hạc đứng một chân bên hồ nước.	Vì sao chim hồng hạc có màu hồng?	choice	Do tắm nắng	Do thức ăn chúng ăn	Do lăn trong bùn	Do nước lạnh	Do thức ăn chúng ăn	Do thức ăn chúng ăn
+sci-4	science	18	Cá heo thông minh	Cá heo bơi dưới biển nhưng phải ngoi lên để thở.	Cá heo thuộc nhóm nào?	choice	Loài cá	Loài chim	Động vật có vú	Bò sát	Động vật có vú	Động vật có vú
+sci-5	science	18	Nòng nọc trong ao	Nòng nọc có đuôi, bơi tung tăng dưới nước.	Nòng nọc lớn lên sẽ thành con gì? (gõ tên con vật)	type					ếch	ếch|ech|con ếch|con ech|cóc|coc|con cóc|con coc
+sci-6	science	18	Cá thở như thế nào?	Cá sống cả ngày dưới nước mà không cần ngoi lên.	Cá thở bằng bộ phận nào?	choice	Phổi	Mang	Mũi	Da	Mang	Mang
+sci-7	science	18	Cái bóng của em	Trời nắng, em thấy một cái bóng đi theo mình.	Cái bóng xuất hiện khi nào?	choice	Khi trời tối hẳn	Khi em nhắm mắt	Khi có gió thổi	Khi cơ thể em che ánh sáng	Khi cơ thể em che ánh sáng	Khi cơ thể em che ánh sáng
+sci-8	science	18	Con vật lớn nhất	Nó còn to hơn cả những con khủng long lớn nhất!	Con vật nào lớn nhất từng sống trên Trái Đất?	choice	Voi châu Phi	Cá voi xanh	Khủng long bạo chúa	Cá mập voi	Cá voi xanh	Cá voi xanh
+sci-9	science	18	Bếp nấu ăn của lá cây	Lá cây giống như một căn bếp nhỏ làm ra thức ăn cho cây.	Lá cây dùng gì để làm ra thức ăn?	choice	Ánh trăng	Tuyết	Ánh nắng Mặt Trời	Gió	Ánh nắng Mặt Trời	Ánh nắng Mặt Trời
+sci-10	science	18	Bộ phận dưới mặt đất	Bộ phận này nằm sâu dưới đất, ta không nhìn thấy được.	Bộ phận nào của cây hút nước và giữ cho cây đứng vững? (gõ tên)	type					rễ	rễ|re|rễ cây|re cay
+sci-11	science	18	Món quà của cây xanh	Cây xanh giúp không khí trong lành hơn.	Cây xanh nhả ra khí gì giúp người và động vật thở?	choice	Khói	Hơi nước	Bụi	Khí ô-xi	Khí ô-xi	Khí ô-xi
+sci-12	science	18	Ong đi thăm hoa	Chú ong bay từ bông hoa này sang bông hoa khác.	Ong mang thứ bột gì từ hoa này sang hoa khác?	choice	Phấn hoa	Cát	Đường	Muối	Phấn hoa	Phấn hoa
+sci-13	science	18	Cây có những phần nào?	Nhà khoa học nhí đang vẽ một cái cây.	Ba bộ phận chính của cây là gì?	choice	Hoa – quả – hạt	Rễ – thân – lá	Đất – nước – gió	Cành – gai – vỏ	Rễ – thân – lá	Rễ – thân – lá
+sci-14	science	18	Chiếc máy bơm trong người	Nó đập thình thịch suốt ngày đêm, không bao giờ nghỉ.	Bộ phận nào bơm máu đi khắp cơ thể? (gõ tên)	type					tim	tim|trái tim|trai tim|quả tim|qua tim
+sci-15	science	18	Năm người bạn giác quan	Mắt để nhìn, tai để nghe, mũi để ngửi...	Con người có mấy giác quan? (gõ số)	type					5	5|năm|nam|5 giác quan
+sci-16	science	18	Chiếc áo của cơ thể	Nó bọc kín toàn bộ cơ thể em.	Cơ quan lớn nhất của cơ thể người là gì?	choice	Tim	Não	Da	Gan	Da	Da
+sci-17	science	18	Chiếc lồng bảo vệ	Trong ngực em có một chiếc lồng bằng xương.	Xương nào bảo vệ tim và phổi?	choice	Xương chân	Xương tay	Xương ngón tay	Xương sườn	Xương sườn	Xương sườn
+sci-18	science	18	Nếm vị kem ngọt	Hôm nay trời nóng, em được ăn một que kem.	Em dùng bộ phận nào để nếm vị ngọt của kem? (gõ tên)	type					lưỡi	lưỡi|luoi|cái lưỡi|cai luoi
+sci-19	science	18	Đám mây bồng bềnh	Nhìn lên trời, em thấy những đám mây trắng.	Mây được tạo thành từ gì?	choice	Bông gòn	Khói	Những giọt nước nhỏ li ti	Kẹo bông	Những giọt nước nhỏ li ti	Những giọt nước nhỏ li ti
+sci-20	science	18	Đi tìm cầu vồng	Vừa tạnh mưa, em muốn ngắm cầu vồng.	Muốn nhìn thấy cầu vồng, Mặt Trời phải ở đâu?	choice	Trước mặt em	Sau lưng em	Dưới chân em	Đã lặn mất	Sau lưng em	Sau lưng em
+sci-21	science	18	Ngăn đá tủ lạnh	Em đổ nước vào khay rồi cất vào ngăn đá.	Nước để trong ngăn đá sẽ biến thành gì? (gõ một từ)	type					đá	đá|da|nước đá|nuoc da|băng|bang
+sci-22	science	18	Bình minh trên biển	Sáng sớm, Mặt Trời từ từ nhô lên.	Mặt Trời mọc ở hướng nào?	choice	Tây	Bắc	Nam	Đông	Đông	Đông
+sci-23	science	18	Trái Đất nhìn từ vũ trụ	Phi hành gia nhìn Trái Đất từ trên tàu vũ trụ.	Thứ gì phủ phần lớn bề mặt Trái Đất?	choice	Cát sa mạc	Nước biển và đại dương	Băng tuyết	Rừng cây	Nước biển và đại dương	Nước biển và đại dương
+sci-24	science	18	Thả đồ vào chậu nước	Em thả từng món đồ vào chậu nước để thử.	Vật nào sẽ nổi trên mặt nước?	choice	Hòn đá	Chiếc đinh sắt	Miếng gỗ	Đồng xu	Miếng gỗ	Miếng gỗ
+sci-25	science	18	Mặt Trời là gì?	Mặt Trời cho chúng ta ánh sáng và hơi ấm.	Mặt Trời là một...	choice	Hành tinh	Ngôi sao	Mặt trăng	Đám mây	Ngôi sao	Ngôi sao
+sci-26	science	18	Ánh trăng đến từ đâu?	Đêm rằm, Mặt Trăng sáng tròn trên bầu trời.	Ánh sáng của Mặt Trăng thật ra đến từ đâu?	choice	Lửa bên trong Mặt Trăng	Các vì sao	Đèn điện	Mặt Trời	Mặt Trời	Mặt Trời
+sci-27	science	18	Hành tinh màu đỏ	Đất trên hành tinh này có màu đỏ như gỉ sắt.	Hành tinh nào được gọi là Hành tinh Đỏ? (gõ tên)	type					sao hỏa	sao hỏa|sao hoả|sao hoa|hỏa tinh|hoả tinh|hoa tinh|mars
+sci-28	science	18	Hành tinh khổng lồ	Hành tinh này có một cơn bão màu đỏ to hơn cả Trái Đất.	Hành tinh lớn nhất trong Hệ Mặt Trời là hành tinh nào?	choice	Trái Đất	Sao Hỏa	Sao Thổ	Sao Mộc	Sao Mộc	Sao Mộc
+sci-29	science	18	Thí nghiệm nam châm	Em đưa nam châm lại gần các đồ vật trên bàn.	Nam châm hút được vật nào?	choice	Bút chì gỗ	Cái kẹp giấy bằng sắt	Cục tẩy	Tờ giấy	Cái kẹp giấy bằng sắt	Cái kẹp giấy bằng sắt
+sci-30	science	18	Dây đàn biết hát	Khi em gảy dây đàn, dây đàn kêu lên.	Âm thanh sinh ra khi vật làm gì? (gõ một từ)	type					rung	rung|rung động|rung dong|dao động|dao dong

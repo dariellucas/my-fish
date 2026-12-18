@@ -20,6 +20,8 @@
 | Mua một bông lọc | **-18** |
 | Job toán (`math`) | **+15** |
 | Job đố vui / đoán từ (`quiz`) | **+18** |
+| Job Tiếng Việt lớp 2 (`vietnamese`) | **+18** |
+| Job khoa học tự nhiên (`science`) | **+18** |
 | Job dịch Việt → Anh (`translate`) | **+20** |
 | Mua Rong biển | **-12** |
 | Mua Sao biển | **-14** |
@@ -48,7 +50,7 @@ Hằng số:
 - `FEED_COST = 10`
 - `FILTER_COST = 50`
 - `FILTER_PAD_COST = 18`
-- `JOB_REWARDS = { math: 15, quiz: 18, translate: 20 }`
+- `JOB_REWARDS = { math: 15, quiz: 18, vietnamese: 18, science: 18, translate: 20 }`
 - `DEFAULT_STATE.coins = 25`
 - `DECORATIONS[].price` — giá từng món trang trí
 - `MAX_PLACED_DECOR = 15`
@@ -84,8 +86,10 @@ Máy làm sạch khoảng 48 phút mỗi bông (khi game đang mở). Không có
 
 - Nút **Đi làm** mở **Bảng việc làm** (danh sách dài, scroll)
 - Mỗi job có: title story, loại, thưởng xu, nút **Nhận việc**
-- 3 loại:
-  - **Toán trẻ em** (lớp 2): cộng/trừ trong khoảng nhỏ
+- 5 loại:
+  - **Toán trẻ em** (lớp 2): cộng/trừ có nhớ trong 100, tìm số chưa biết, nhân/chia 2 và 5, so sánh số, đơn vị đo, giờ và lịch, bài toán có lời văn, hình học
+  - **Tiếng Việt** (lớp 2): chính tả (s/x, ch/tr, r/d/gi, l/n, g/gh, ng/ngh, c/k/q), vần, từ trái nghĩa và đồng nghĩa, từ chỉ sự vật/hoạt động/đặc điểm, dấu câu, viết hoa, sắp xếp câu
+  - **Khoa học**: động vật, thực vật, cơ thể người, Trái Đất và thời tiết, vũ trụ, nam châm / nổi chìm / âm thanh / bóng đổ
   - **Dịch Việt → Anh**: từ/cụm ngắn
   - **Đố vui / đoán từ**
 - Cách trả lời: `mode: "choice"` (A/B/C/D) hoặc `mode: "type"` (gõ chữ)
@@ -99,9 +103,10 @@ Máy làm sạch khoảng 48 phút mỗi bông (khi game đang mở). Không có
 
 - **Nguồn chính:** Google Sheet **My Fish Jobs** (tab `Jobs`) qua Apps Script Web App → [`js/jobs-remote.js`](../js/jobs-remote.js)
 - **Fallback:** pool cứng trong [`js/jobs.js`](../js/jobs.js) + cache `localStorage` (`my-fish-jobs-cache-v1`)
-- Khoảng 30 câu mẫu (10 mỗi loại); sửa Sheet rồi refresh game là đủ
+- 120 câu mẫu: 40 Toán (`math-1..40`), 30 Tiếng Việt (`vn-1..30`), 30 Khoa học (`sci-1..30`), 10 dịch (`tr-1..10`), 10 đố vui (`quiz-1..10`); sửa Sheet rồi refresh game là đủ
+- Thêm câu mới vào Sheet đang dùng: dán các dòng mới từ [`jobs-sheet.tsv`](jobs-sheet.tsv) (bỏ dòng tiêu đề) vào cuối tab `Jobs`
 - Field: `id`, `type`, `reward`, `title`, `story`, `prompt`, `mode`, `choice1..4` / `choices`, `answer`, `answers` (pipe `|`)
 
 So khớp typed: trim, lower-case, gom khoảng trắng; có thể nhiều biến thể trong `answers`.
 
-Sửa câu hỏi: mở Sheet → tab Jobs → sửa ô. Seed lại từ Apps Script menu **My Fish → Seed dữ liệu mẫu** (chỉ khi sheet trống).
+Sửa câu hỏi: mở Sheet → tab Jobs → sửa ô. Bản sao lưu 120 câu nằm ở [`jobs-sheet.tsv`](jobs-sheet.tsv); nếu tạo sheet mới thì dán các dòng dữ liệu vào ô A2 của tab `Jobs`.

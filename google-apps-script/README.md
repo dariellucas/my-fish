@@ -18,7 +18,15 @@ https://script.google.com/macros/s/AKfycbyLrk13zPUbTpTdhO3Ath1zBypRfH_zHdMNSKYah
 
 Headers: `id type reward title story prompt mode choice1 choice2 choice3 choice4 answer answers`
 
-Trong Sheets: menu **My Fish** → Seed / Ensure setup (sau khi reload sheet để `onOpen` chạy).
+Các `type` đang dùng: `math` (+15), `vietnamese` (+18), `science` (+18), `quiz` (+18), `translate` (+20).
+
+Dữ liệu câu hỏi chỉ nằm trong Google Sheet. `Code.gs` không chứa câu hỏi: `doGet` đọc tab `Jobs` mỗi lần game gọi, nên sửa Sheet là game thấy (cache trình duyệt 6 giờ).
+
+Trong Sheets: menu **My Fish** → **Đảm bảo header + tab Jobs** (sau khi reload sheet để `onOpen` chạy) tạo tab `Jobs` và dòng tiêu đề nếu chưa có.
+
+### Thêm câu mới
+
+Thêm dòng mới ở cuối tab `Jobs`. Có thể dán từ [`docs/jobs-sheet.tsv`](../docs/jobs-sheet.tsv) (bản sao lưu 120 câu, dòng đầu là tiêu đề). Nếu dùng sheet mới hoàn toàn: tạo tab bằng menu trên rồi dán toàn bộ các dòng dữ liệu (bỏ dòng tiêu đề) vào ô A2.
 
 ## Deploy lại
 

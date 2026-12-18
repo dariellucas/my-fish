@@ -558,6 +558,8 @@ export const FILTER_PAD_COST = 18;
 export const JOB_REWARDS = {
   math: 15,
   quiz: 18,
+  vietnamese: 18,
+  science: 18,
   translate: 20,
 };
 
@@ -579,9 +581,9 @@ export const DIALOGUE = {
   idle: ["Bơi bơi~", "Hehe", "Nước mát quá!", "Hmm~"],
   noMoney: [
     "Hết xu rồi!",
-    "Làm bài kiếm xu với!",
+    "Mình cùng kiếm xu nhé!",
     "Mua đồ ăn cần xu đó...",
-    "Làm một bài rồi cho mình ăn nhé!",
+    "Chơi một thử thách rồi cho mình ăn nhé!",
   ],
   newFriend: ["Có bạn mới!", "Chào bạn~", "Đông vui quá!", "Bơi cùng nhau!"],
   tankFull: ["Bể đông rồi!", "Hết chỗ mất rồi~", "Thả một bạn về biển nhé!"],
