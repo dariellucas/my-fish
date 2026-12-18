@@ -6,6 +6,9 @@ import {
   FEED_COST,
   WATER_DIRTY_AT,
   WATER_MURKY_HINT_AT,
+  SEX,
+  SEX_LABELS,
+  SEX_SYMBOLS,
 } from "./config.js";
 import { drawFishPreview } from "./fish.js";
 
@@ -17,6 +20,20 @@ export function buildSpeciesPicks(container, selectedId, onPick) {
     btn.className = "chip" + (s.id === selectedId ? " active" : "");
     btn.textContent = s.name;
     btn.addEventListener("click", () => onPick(s.id));
+    container.appendChild(btn);
+  }
+}
+
+/** Chip chọn Trống / Mái. */
+export function buildSexPicks(container, selected, onPick) {
+  container.innerHTML = "";
+  for (const sex of [SEX.male, SEX.female]) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = `chip sex-chip sex-${sex}` + (sex === selected ? " active" : "");
+    btn.textContent = `${SEX_SYMBOLS[sex]} ${SEX_LABELS[sex]}`;
+    btn.setAttribute("aria-pressed", sex === selected ? "true" : "false");
+    btn.addEventListener("click", () => onPick(sex));
     container.appendChild(btn);
   }
 }
@@ -118,7 +135,10 @@ export function startPreviewLoop(canvasOrId, getDraft) {
       d.color,
       d.growth ?? 0.75,
       d.hunger ?? 85,
-      d.mood ?? 80
+      d.mood ?? 80,
+      d.look ?? null,
+      d.sex ?? null,
+      d.personality ?? null
     );
     raf = requestAnimationFrame(tick);
   };

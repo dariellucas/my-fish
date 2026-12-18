@@ -64,10 +64,32 @@ export const COLORS = [
 
 export const STORAGE_KEY = "my-fish-v1";
 
+/** Giới tính cá: "m" = trống, "f" = mái. */
+export const SEX = { male: "m", female: "f" };
+export const SEX_LABELS = { m: "Trống", f: "Mái" };
+export const SEX_SYMBOLS = { m: "♂", f: "♀" };
+
+/** @returns {boolean} */
+export function isSex(value) {
+  return value === SEX.male || value === SEX.female;
+}
+
+/** Cá trưởng thành trống / mái trông khác nhau ở các hệ số này (nhân vào look). */
+export const SEX_TRAITS = {
+  m: { tailSize: 1.18, dorsalSize: 1.18, pectoralSize: 1.05, blush: 0.8 },
+  f: { bodyH: 1.06, blush: 1.25 },
+};
+/** Cá trống rực hơn: tăng độ bão hòa màu thân (cộng thêm vào HSL s). */
+export const MALE_SATURATION_BOOST = 0.1;
+
 export const DEFAULT_STATE = {
   name: "",
   species: "vang",
   color: COLORS[0],
+  /** Giới tính: "m" trống, "f" mái (xem SEX). */
+  sex: "f",
+  /** Gen ngoại hình riêng (xem look.js). null = tạo khi vào game. */
+  look: null,
   hunger: 72,
   mood: 78,
   growth: 0.55, // 0.35..1.2 visual plump/size factor from feeding
@@ -535,6 +557,24 @@ export const HOVER_PLAY = {
   moodCap: 95,
 };
 
+/** Cá thỉnh thoảng đứng im hỏi một câu trong kho câu hỏi (xem ask.js). */
+export const ASK_FISH = {
+  /** Giây chờ trước lần hỏi đầu tiên (khoảng ngẫu nhiên) */
+  firstDelay: [40, 70],
+  /** Giây giữa hai lần hỏi (khoảng ngẫu nhiên) */
+  interval: [70, 130],
+  /** Giây câu hỏi ở lại trên bể nếu không ai bấm */
+  ttl: 20,
+};
+
+/**
+ * Biểu tượng cảm xúc nhỏ nổi cạnh đầu cá (Z khi ngủ, ! khi giật mình,
+ * lấp lánh khi vui). Chỉ là phụ trợ cho nét mặt; tắt bằng enabled: false.
+ */
+export const FACE_EMOTES = {
+  enabled: true,
+};
+
 export const EMOTION_LABELS = {
   happy: "Vui",
   normal: "Bình thường",
@@ -588,6 +628,7 @@ export const DIALOGUE = {
   newFriend: ["Có bạn mới!", "Chào bạn~", "Đông vui quá!", "Bơi cùng nhau!"],
   tankFull: ["Bể đông rồi!", "Hết chỗ mất rồi~", "Thả một bạn về biển nhé!"],
   needHome: ["Nhà chưa có...", "Đặt đồ lên cát đi~", "Cần một cái nhà..."],
+  needMate: ["Mình cần một người bạn...", "Có bạn khác giới không nhỉ?", "Cô đơn quá~"],
   release: ["Tạm biệt nha!", "Bơi ra biển rồi~", "Đi vui vẻ nhé!"],
   nesting: ["Bố mẹ đang ở bên nhau...", "Sắp có bé rồi~", "Đợi một chút nhé..."],
   babies: ["Có cá con kìa!", "Đẻ rồi nè!", "Bé xíu quá!", "Một bé mới!"],

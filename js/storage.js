@@ -8,7 +8,11 @@ import {
   MAX_FISH,
   BABY_START_SIZE,
   BREED_DELAY_SEC,
+  SEX,
+  isSex,
 } from "./config.js";
+import { isPersonality } from "./brain.js";
+import { sanitizeLook } from "./look.js";
 
 const DECOR_IDS = new Set(DECORATIONS.map((d) => d.id));
 
@@ -20,10 +24,14 @@ export function loadState() {
     if (!data?.name) return null;
     const speciesOk = SPECIES.some((s) => s.id === data.species);
     const colorOk = COLORS.includes(data.color);
+    const species = speciesOk ? data.species : DEFAULT_STATE.species;
+    const companions = sanitizeCompanions(data.companions);
+    const sex = migrateSex(data.sex, species, companions);
     return {
       ...DEFAULT_STATE,
       ...data,
-      species: speciesOk ? data.species : DEFAULT_STATE.species,
+      species,
+      sex,
       color: colorOk ? data.color : DEFAULT_STATE.color,
       hunger: clamp(data.hunger ?? DEFAULT_STATE.hunger, 0, 100),
       mood: clamp(data.mood ?? DEFAULT_STATE.mood, 0, 100),
@@ -36,7 +44,7 @@ export function loadState() {
       completedJobs: Array.isArray(data.completedJobs) ? data.completedJobs : [],
       inventory: sanitizeInventory(data.inventory),
       placedDecor: sanitizePlacedDecor(data.placedDecor),
-      companions: sanitizeCompanions(data.companions),
+      companions,
       breedAt: sanitizeBreedAt(data.breedAt),
       pairWait: sanitizePairWait(data.pairWait),
       coachStep: Number.isInteger(data.coachStep)
@@ -44,6 +52,10 @@ export function loadState() {
         : 3,
       breedTipSeen: typeof data.breedTipSeen === "boolean" ? data.breedTipSeen : true,
       lastPlayAt: Number(data.lastPlayAt) || 0,
+      personality: isPersonality(data.personality) ? data.personality : undefined,
+      look: sanitizeLook(data.look) || null,
+      friendId:
+        typeof data.friendId === "string" && data.friendId ? data.friendId.slice(0, 40) : undefined,
     };
   } catch {
     return null;
@@ -88,6 +100,13 @@ function sanitizeCompanions(raw) {
       species: speciesOk ? item.species : DEFAULT_STATE.species,
       color: colorOk ? item.color : COLORS[0],
     };
+    if (isPersonality(item.personality)) row.personality = item.personality;
+    if (isSex(item.sex)) row.sex = item.sex;
+    const look = sanitizeLook(item.look);
+    if (look) row.look = look;
+    if (typeof item.friendId === "string" && item.friendId) {
+      row.friendId = item.friendId.slice(0, 40);
+    }
     if (item.size != null && item.size !== "") {
       const size = clamp(Number(item.size), BABY_START_SIZE, 1);
       if (Number.isFinite(size) && size < 1) row.size = size;
@@ -96,6 +115,27 @@ function sanitizeCompanions(raw) {
     if (out.length >= MAX_FISH - 1) break;
   }
   return out;
+}
+
+/**
+ * Save cũ chưa có giới tính: mỗi cá chưa có giới nhận giới ngược với con
+ * gần nhất cùng loài (cá chính trước, rồi các cá mua), nên cá cũ vẫn đẻ được.
+ * Chỉnh trực tiếp `companions`. Trả về giới tính của cá chính.
+ */
+function migrateSex(mainSex, mainSpecies, companions) {
+  const last = new Map();
+  const assign = (species, current) => {
+    if (isSex(current)) {
+      last.set(species, current);
+      return current;
+    }
+    const sex = last.get(species) === SEX.female ? SEX.male : SEX.female;
+    last.set(species, sex);
+    return sex;
+  };
+  const main = assign(mainSpecies, mainSex);
+  for (const row of companions) row.sex = assign(row.species, row.sex);
+  return main;
 }
 
 function sanitizePairWait(raw) {

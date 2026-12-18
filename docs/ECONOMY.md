@@ -96,6 +96,7 @@ Máy làm sạch khoảng 48 phút mỗi bông (khi game đang mở). Không có
 - **Sai → thử lại** đến đúng mới nhận xu
 - Đúng → `coins += reward`, đánh dấu `completedJobs`, đóng modal
 - Hết pool job → reset chu kỳ `completedJobs`
+- **Cá hỏi bài**: thỉnh thoảng (khoảng 70–130 giây một lần) một chú cá đứng im hỏi một câu chưa làm trong kho; bấm vào cá hoặc bong bóng để trả lời. Cùng luồng với "Đi làm": cùng `reward`, cùng `completedJobs`
 
 Độ khó mục tiêu: khoảng **7 tuổi / lớp 2**.
 

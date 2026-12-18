@@ -1,7 +1,7 @@
 # My Fish — Kỹ thuật
 
 > Cập nhật khi đổi stack, cấu trúc file, hoặc cách lưu dữ liệu.  
-> Lần rà soát gần nhất: 2026-12-16 (breedTipSeen + hướng dẫn đẻ)
+> Lần rà soát gần nhất: 2026-12-18 (giới tính cá)
 
 ## Stack
 
@@ -41,6 +41,9 @@ Fish-app/
     ├── storage.js      # load/save state
     ├── game.js         # Loop, feed, fetch, hunger/mood tick
     ├── fish.js         # Cá procedural + hành vi bơi
+    ├── brain.js        # AI cá: tính cách, utility AI, bầy đàn (boids)
+    ├── look.js         # Gen ngoại hình: makeLook, mixLook, lookFromId, sanitizeLook
+    ├── face.js         # Nét mặt: tham số liên tục, cảm xúc / phản ứng, easing
     ├── tank.js         # Parallax bể
     ├── ball.js         # Ném bóng kéo–thả
     ├── speech.js       # Manga speech bubbles
@@ -57,6 +60,43 @@ Fish-app/
 2. `draw(t)` — tank → food → sparks → ball → fish → speech bubble
 
 Đói, tâm trạng, độ sạch nước và độ hao bông lọc **chỉ** tick khi tab đang mở (không trừ theo thời gian thật khi đóng app).
+
+## AI cá (offline)
+
+[`js/brain.js`](../js/brain.js), mỗi cá có một `Brain`:
+
+- **Tính cách** (`shy`, `curious`, `greedy`, `playful`, `calm`): lưu ở `state.personality` (cá chính) hoặc `record.personality` (cá mua thêm / cá con; cá con có 60% thừa hưởng từ bố mẹ). Ảnh hưởng tốc độ, độ thích bầy, tốc độ đuổi mồi, khoảng đứng cách con trỏ.
+- **Utility AI**: chấm điểm `explore / rest / friend / decor / hide / surface / school` theo năng lượng (đói + vui) và tính cách, chọn việc điểm cao nhất. Một số việc kéo dài vài giây quanh đích.
+- **Bạn thân**: `friendId` lưu cùng bản ghi cá, ưu tiên cùng loài.
+- **Boids**: tách nhau, bám đàn, cùng hướng (loài giống nhau và bạn thân hút mạnh hơn). Chỉ áp dụng khi cá bơi tự do; lúc ăn / chơi bóng / cá con theo bố mẹ thì giữ logic cũ.
+- Lời thoại theo tính cách đi qua `Game.brainSay` (chỉ nói khi bubble rảnh, cooldown 14s). Tên cá trên bể kèm icon tính cách.
+
+## Nét mặt (face)
+
+[`js/face.js`](../js/face.js) giữ bộ tham số liên tục của mặt (`NEUTRAL_FACE`: lông mày nâng / nghiêng / nhướn một bên, mí trên và mí dưới, cỡ mắt, đồng tử, hướng nhìn, độ cong và độ há miệng, má hồng, nước mắt, mồ hôi, long lanh, lè lưỡi). Mặt đích là mặt trung tính cộng các lớp, mỗi lớp là một bộ độ lệch:
+
+1. **Cảm xúc nền** (`EMOTION_POSES`): `joy`, `sad`, `hungry` theo `mood` và `hunger`, trộn liên tục (không nhảy bậc).
+2. **Phản ứng ngắn hạn** (`REACTION_POSES`, ưu tiên theo `REACTION_ORDER`): `sneeze`, `surprised`, `scared`, `asking`, `eating`, `excited`, `eager`, `curious`, `sleepy`. Một số tự suy ra từ trạng thái cá (`askHold`, `chompT`, `mode`, `restT`, `Brain.activity`); số còn lại do `Fish.react(kind, giây)` bật, `Game` gọi ở các sự kiện (thả mồi, ném bóng, nhặt bóng, ăn xong, chơi xong).
+3. **Sắc thái tính cách**: khối `face` trong `PERSONALITIES` ([`js/brain.js`](../js/brain.js)), giảm tối đa 40% khi cảm xúc mạnh. Khối `idle` là cử chỉ nhỏ ngẫu nhiên (`glance` liếc, `wink` nháy mắt, `lick` liếm môi, `tongue` lè lưỡi).
+4. `SPECIES_EXAG` cường điệu thêm cho loài mắt nhỏ (neon).
+
+`Fish.updateFace(dt)` tính mặt đích rồi `easeFace` đưa mặt hiển thị về đó. Hướng nhìn lấy từ mục tiêu (mồi, bóng, con trỏ) hoặc hướng bơi. `paintEye` cắt lòng mắt bằng `clipEye` (mí trên xiên theo mày, mí dưới thành vòm) nên da lộ ra tự nhiên. `Fish.drawEmotes` vẽ Z / ! / sao nhỏ cạnh đầu, tắt bằng `FACE_EMOTES.enabled` trong [`js/config.js`](../js/config.js). `drawFishPreview` gọi `snapFace(personality)` để preview có mặt ngay.
+
+## Gen ngoại hình (look)
+
+[`js/look.js`](../js/look.js): mỗi cá có một object số (`bodyLen`, `bodyH`, `eyeSize`, `eyeX/eyeY`, `mouthX/mouthY/mouthSize`, `tailSize`, `dorsalSize`, `pectoralSize`, `browTilt`, `blush`), mỗi gen nằm trong `LOOK_RANGES` để cá vẫn đúng loài.
+
+- Lưu ở `state.look` (cá chính) hoặc `record.look` (cá mua thêm / cá con). `storage.js` ép về khoảng hợp lệ.
+- Cá mua / tạo mới: `makeLook()` (có nút "Đổi gương mặt" ở màn tạo cá và Mua cá). Cá con: `mixLook(lookBố, lookMẹ)`.
+- Save cũ chưa có `look`: `Game` gán `lookFromId(id)` (cố định theo id, không đổi mặt khi tải lại).
+- `Fish.bodySize()` nhân `bodyLen/bodyH/eyeSize`; `styledSpec()` dịch mắt/miệng; vây đuôi/lưng/ngực co giãn quanh gốc vây trong `backFins`/`pectoral`. `mouthPos()` cộng độ lệch miệng nên hit-test ăn mồi khớp hình vẽ.
+
+## Giới tính (sex)
+
+- `sex` là `"m"` hoặc `"f"` (`SEX`, `isSex`, `SEX_TRAITS` trong [`js/config.js`](../js/config.js)). Cá chính: `state.sex`. Cá mua / con: `record.sex`. `companionView` đưa `sex` vào `fish.state.sex` để cá chính và cá mua dùng chung một cách đọc.
+- `storage.js` (`migrateSex`) gán giới cho save cũ: giới ngược với con gần nhất cùng loài.
+- `Game.breedPairOf(parents)` trả `{ male, female }` hoặc `null`; mọi chỗ kiểm tra điều kiện đẻ dùng hàm này. `spawnBrood` nhận `[trống, mái]`, bé random `sex`.
+- `Fish.look` nhân `SEX_TRAITS` vào look gốc (có cache) và `Fish.displayColor` làm cá trống rực hơn, chỉ khi `scaleMul >= 1` (trưởng thành).
 
 ## Persist
 

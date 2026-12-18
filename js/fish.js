@@ -1,4 +1,13 @@
-import { SPECIES, getEmotion } from "./config.js";
+import { SPECIES, getEmotion, SEX, SEX_TRAITS, MALE_SATURATION_BOOST, FACE_EMOTES } from "./config.js";
+import { NEUTRAL_LOOK } from "./look.js";
+import { PERSONALITIES } from "./brain.js";
+import {
+  REACTION_ORDER,
+  SPECIES_EXAG,
+  computeFaceTarget,
+  easeFace,
+  makeFace,
+} from "./face.js";
 
 /**
  * Procedural cartoon fish with smooth swim undulation.
@@ -26,25 +35,208 @@ export class Fish {
     this.sneezeT = 0;
     /** Resting / nằm im khi đói */
     this.restT = 0;
+    /** Đang đứng im chờ bé trả lời câu hỏi (xem ask.js) */
+    this.askHold = false;
     this.wanderTx = null;
     this.wanderTy = null;
     this.wanderRetarget = 0;
     /** 1 = lớn bằng bố mẹ; cá con nhỏ hơn */
     this.scaleMul = 1;
+    /** Bộ não (tính cách + bầy đàn). Game gắn vào sau khi tạo. */
+    this.brain = null;
+    /** Nét mặt đang hiển thị / đích (xem face.js) */
+    this.face = makeFace();
+    this.faceT = makeFace();
+    this.faceClock = Math.random() * 10;
+    /** Phản ứng ngắn hạn: kind → giây còn lại (xem react) */
+    this.reactT = {};
+    /** Phản ứng đang thắng (một trong REACTION_ORDER) hoặc null */
+    this.reaction = null;
+    /** Cử chỉ nhỏ ngẫu nhiên theo tính cách (liếc, nháy mắt, lè lưỡi...) */
+    this.idle = { kind: null, left: 0, dur: 1, next: 2 + Math.random() * 5, gx: 0, gy: 0 };
+    /** Giây còn lại nháy một mắt */
+    this.winkT = 0;
+    this.blinkSlow = false;
+    this.blinkAgain = false;
+  }
+
+  /**
+   * Bật một phản ứng nét mặt trong `seconds` giây
+   * (surprised, scared, asking, eating, excited, eager, curious, sleepy).
+   */
+  react(kind, seconds = 1) {
+    this.reactT[kind] = Math.max(this.reactT[kind] || 0, seconds);
+  }
+
+  /** Phản ứng ưu tiên cao nhất đang diễn ra. */
+  pickReaction() {
+    const act = this.brain?.activity;
+    const free = this.targetX == null;
+    const brainBusy = this.brain && this.brain.timeLeft > 0;
+    for (const kind of REACTION_ORDER) {
+      switch (kind) {
+        case "sneeze":
+          if (this.sneezeT > 0) return kind;
+          break;
+        case "scared":
+          if (this.reactT.scared > 0) return kind;
+          if (free && !this.askHold && act === "hide" && brainBusy) return kind;
+          break;
+        case "asking":
+          if (this.askHold) return kind;
+          break;
+        case "eating":
+          if (this.chompT > 0 || this.reactT.eating > 0) return kind;
+          break;
+        case "eager":
+          if (!free && (this.mode === "seek" || this.mode === "follow" || this.mode === "return")) {
+            return kind;
+          }
+          break;
+        case "curious":
+          if (this.reactT.curious > 0) return kind;
+          if (free && act === "decor" && brainBusy) return kind;
+          break;
+        case "sleepy":
+          if (this.reactT.sleepy > 0) return kind;
+          if (free && this.restT > 0 && this.state.hunger >= 25) return kind;
+          break;
+        default:
+          if (this.reactT[kind] > 0) return kind;
+      }
+    }
+    return null;
+  }
+
+  /** Cử chỉ nhỏ ngẫu nhiên: mỗi tính cách có bộ riêng (brain.js `idle`). */
+  updateIdle(dt) {
+    const idle = this.idle;
+    if (idle.left > 0) {
+      idle.left -= dt;
+      if (idle.left <= 0) idle.kind = null;
+      return;
+    }
+    const list = this.brain?.p.idle;
+    if (!list || !list.length) return;
+    idle.next -= dt;
+    if (idle.next > 0) return;
+    idle.next = 3.5 + Math.random() * 6;
+    // Đang có phản ứng mạnh thì bỏ qua lần này
+    if (this.reaction && this.reaction !== "eager" && this.reaction !== "curious") return;
+    const kind = list[Math.floor(Math.random() * list.length)];
+    idle.kind = kind;
+    idle.dur = kind === "wink" ? 0.3 : kind === "glance" ? 0.9 : 0.75;
+    idle.left = idle.dur;
+    if (kind === "glance") {
+      const shy = this.brain?.store.personality === "shy";
+      idle.gx = (shy ? -1 : Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.3);
+      idle.gy = (Math.random() - 0.5) * 0.8;
+    }
+    if (kind === "wink") this.winkT = idle.dur;
+  }
+
+  /** Cập nhật nét mặt đích rồi đưa nét mặt hiển thị về đó. */
+  updateFace(dt) {
+    this.faceClock += dt;
+    for (const kind in this.reactT) {
+      this.reactT[kind] -= dt;
+      if (this.reactT[kind] <= 0) delete this.reactT[kind];
+    }
+    if (this.winkT > 0) this.winkT = Math.max(0, this.winkT - dt);
+    this.updateIdle(dt);
+    this.reaction = this.pickReaction();
+
+    const t = this.faceT;
+    computeFaceTarget(t, {
+      mood: this.state.mood,
+      hunger: this.state.hunger,
+      reaction: this.reaction,
+      personality: this.brain?.p.face,
+      exag: SPECIES_EXAG[this.species.shape] ?? 1,
+    });
+
+    // Hướng nhìn: về phía mục tiêu (mồi, bóng, con trỏ), không thì theo hướng bơi
+    let gx = 0;
+    let gy = 0;
+    if (this.targetX != null) {
+      const dx = (this.targetX - this.x) * this.facing;
+      const dy = this.targetY - this.y;
+      const d = Math.hypot(dx, dy) || 1;
+      gx = (dx / d) * 0.95;
+      gy = (dy / d) * 0.95;
+    } else {
+      const sp = Math.hypot(this.vx, this.vy);
+      const k = sp / (sp + 40);
+      gx = ((this.vx * this.facing) / (sp || 1)) * 0.6 * k;
+      gy = (this.vy / (sp || 1)) * 0.6 * k;
+    }
+    const idle = this.idle;
+    if (idle.kind === "glance" && idle.left > 0) {
+      const p = Math.sin((1 - idle.left / idle.dur) * Math.PI);
+      gx += (idle.gx - gx) * Math.min(1, p * 1.6);
+      gy += (idle.gy - gy) * Math.min(1, p * 1.6);
+    }
+    t.gazeX = Math.max(-1, Math.min(1, gx + t.gazeX));
+    t.gazeY = Math.max(-1, Math.min(1, gy + t.gazeY));
+
+    if ((idle.kind === "lick" || idle.kind === "tongue") && idle.left > 0) {
+      const p = 1 - idle.left / idle.dur;
+      if (idle.kind === "lick") {
+        t.tongue = Math.sin(p * Math.PI) * (0.7 + 0.3 * Math.sin(p * 18));
+        t.mouthOpen = Math.max(t.mouthOpen, 0.1);
+      } else {
+        t.tongue = Math.min(1, Math.sin(p * Math.PI) * 2);
+        t.lidLow = Math.max(t.lidLow, 0.45);
+        t.browLift = Math.max(t.browLift, 0.4);
+        t.mouthCurve = Math.max(t.mouthCurve, 0.7);
+      }
+    }
+    easeFace(this.face, t, dt);
+  }
+
+  /** Gen ngoại hình riêng của con cá này (xem look.js). */
+  get look() {
+    const base = this.state.look || NEUTRAL_LOOK;
+    const traits = this.isGrown ? SEX_TRAITS[this.state.sex] : null;
+    if (!traits) return base;
+    // Cache theo (look gốc, giới) để không tạo object mỗi frame
+    if (this._sexLookBase !== base || this._sexLookSex !== this.state.sex) {
+      const out = { ...base };
+      for (const [key, mul] of Object.entries(traits)) out[key] = base[key] * mul;
+      this._sexLook = out;
+      this._sexLookBase = base;
+      this._sexLookSex = this.state.sex;
+    }
+    return this._sexLook;
+  }
+
+  /** Cá trưởng thành mới lộ dấu hiệu trống / mái. */
+  get isGrown() {
+    return (this.scaleMul ?? 1) >= 1;
+  }
+
+  /** Màu thân hiển thị: cá trống trưởng thành rực hơn một chút. */
+  get displayColor() {
+    const color = this.state.color || "#ffd166";
+    if (this.isGrown && this.state.sex === SEX.male) {
+      return tune(color, { ds: MALE_SATURATION_BOOST });
+    }
+    return color;
   }
 
   /** Shared body size for hit-tests / drawing. */
   bodySize() {
     const sp = this.species;
+    const look = this.look;
     const mul = this.scaleMul ?? 1;
     const scale = (0.55 + this.plump * 0.55) * mul;
     const hungerH = 0.85 + (this.state.hunger / 100) * 0.3;
     const tall = sp.tall ?? 1;
     return {
       scale,
-      bodyW: 78 * sp.body * scale,
-      bodyH: 42 * tall * scale * hungerH,
-      eyeMul: sp.eye ?? 1,
+      bodyW: 78 * sp.body * scale * look.bodyLen,
+      bodyH: 42 * tall * scale * hungerH * look.bodyH,
+      eyeMul: (sp.eye ?? 1) * look.eyeSize,
       finMul: sp.fin ?? 1,
       shape: sp.shape || "goldfish",
     };
@@ -54,9 +246,10 @@ export class Fish {
   mouthPos() {
     const { bodyW, bodyH, shape } = this.bodySize();
     const m = MOUTH_LOCAL[shape] || MOUTH_LOCAL.goldfish;
+    const look = this.look;
     return {
-      x: this.x + this.facing * bodyW * m.x,
-      y: this.y + bodyH * m.y,
+      x: this.x + this.facing * bodyW * (m.x + look.mouthX),
+      y: this.y + bodyH * (m.y + look.mouthY),
     };
   }
 
@@ -64,6 +257,7 @@ export class Fish {
   triggerChomp() {
     this.chompT = 0.42;
     this.wiggleBoost = Math.max(this.wiggleBoost, 3.5);
+    this.react("eating", 0.9);
   }
 
   get mouthOpen() {
@@ -140,7 +334,7 @@ export class Fish {
     this.mode = mode;
   }
 
-  update(dt, bounds) {
+  update(dt, bounds, world) {
     const energy = this.energy;
     this.phase += dt * (3.2 + energy * 7 + this.wiggleBoost);
     this.wiggleBoost = Math.max(0, this.wiggleBoost - dt * 2);
@@ -148,8 +342,15 @@ export class Fish {
 
     this.blinkT -= dt;
     if (this.blinkT <= 0) {
-      this.blink = 0.12;
-      this.blinkT = 2.5 + Math.random() * 4;
+      // Buồn ngủ nháy chậm; thỉnh thoảng nháy đôi
+      const sleepy = this.reaction === "sleepy";
+      this.blink = sleepy ? 0.34 : 0.12;
+      this.blinkT = sleepy
+        ? 1.2 + Math.random() * 1.8
+        : !this.blinkAgain && Math.random() < 0.2
+          ? 0.22
+          : 2.5 + Math.random() * 4;
+      this.blinkAgain = !sleepy && this.blinkT < 0.5;
     }
     if (this.blink > 0) this.blink = Math.max(0, this.blink - dt);
     if (this.chompT > 0) this.chompT = Math.max(0, this.chompT - dt);
@@ -158,6 +359,7 @@ export class Fish {
       this.blink = Math.max(this.blink, 0.08);
     }
     if (this.restT > 0) this.restT = Math.max(0, this.restT - dt);
+    this.updateFace(dt);
 
     // No + vui: nhanh; đói: chậm
     const seekBoost =
@@ -167,8 +369,18 @@ export class Fish {
     let maxSpeed = (28 + energy * 210) * seekBoost;
     if (this.isLively) maxSpeed *= 1.25;
     if (this.isSluggish) maxSpeed *= 0.45;
+    if (this.brain) {
+      const p = this.brain.p;
+      maxSpeed *= seekBoost > 1 ? p.seek : p.speed;
+    }
 
-    if (this.targetX != null) {
+    if (this.askHold) {
+      // Đứng im hỏi bài: phanh gần như hẳn, chỉ nhấp nhô nhẹ
+      this.restT = 0;
+      this.vx *= Math.pow(0.02, dt);
+      this.vy *= Math.pow(0.02, dt);
+      this.vy += Math.sin(this.bob * 2) * 4 * dt;
+    } else if (this.targetX != null) {
       // Busy (ăn / bóng): vẫn bơi theo mục tiêu, nhưng đói thì chậm hơn
       this.restT = 0;
       const dx = this.targetX - this.x;
@@ -183,7 +395,8 @@ export class Fish {
         this.vy *= 0.7;
       }
     } else {
-      this.updateWander(dt, bounds, maxSpeed, energy);
+      this.updateWander(dt, bounds, maxSpeed, energy, world);
+      this.applyFlock(dt, world, maxSpeed);
     }
 
     this.x += this.vx * dt;
@@ -213,7 +426,21 @@ export class Fish {
     if (Math.abs(this.vx) > 6) this.facing = this.vx >= 0 ? 1 : -1;
   }
 
-  updateWander(dt, bounds, maxSpeed, energy) {
+  /** Lực bầy đàn: tách nhau, bám đàn, cùng hướng (xem brain.js). */
+  applyFlock(dt, world, maxSpeed) {
+    if (!this.brain || !world || this.departing || this.dependent) return;
+    const { ax, ay } = this.brain.steer(world);
+    this.vx += ax * dt;
+    this.vy += ay * dt;
+    const limit = maxSpeed * 1.1 + 12;
+    const speed = Math.hypot(this.vx, this.vy);
+    if (speed > limit) {
+      this.vx = (this.vx / speed) * limit;
+      this.vy = (this.vy / speed) * limit;
+    }
+  }
+
+  updateWander(dt, bounds, maxSpeed, energy, world) {
     // Đói: đôi khi nằm im
     if (this.isSluggish && this.restT <= 0 && Math.random() < dt * 0.35) {
       this.restT = 1.8 + Math.random() * 3.2;
@@ -229,30 +456,37 @@ export class Fish {
     }
 
     this.wanderRetarget -= dt;
+    const useBrain = !!(this.brain && world);
+    if (useBrain) this.brain.tick(dt);
     const needTarget =
       this.wanderTx == null ||
       this.wanderRetarget <= 0 ||
       Math.hypot(this.x - this.wanderTx, this.y - this.wanderTy) < 28;
 
     if (needTarget) {
-      const padX = Math.max(40, bounds.w * 0.05);
-      const padY = Math.max(36, bounds.h * 0.06);
-      const bottom = Math.max(padY, 72);
-      const spanX = Math.max(24, bounds.w - padX * 2);
-      const spanY = Math.max(24, bounds.h - bottom - padY);
-      this.wanderTx = padX + Math.random() * spanX;
-      this.wanderTy = padY + Math.random() * spanY;
-      this.wanderRetarget = this.isLively
-        ? 1.6 + Math.random() * 2.2
-        : this.isSluggish
-          ? 2.6 + Math.random() * 2.2
-          : 2 + Math.random() * 2.2;
+      if (useBrain) {
+        this.brain.choose(world, bounds);
+      } else {
+        const padX = Math.max(40, bounds.w * 0.05);
+        const padY = Math.max(36, bounds.h * 0.06);
+        const bottom = Math.max(padY, 72);
+        const spanX = Math.max(24, bounds.w - padX * 2);
+        const spanY = Math.max(24, bounds.h - bottom - padY);
+        this.wanderTx = padX + Math.random() * spanX;
+        this.wanderTy = padY + Math.random() * spanY;
+        this.wanderRetarget = this.isLively
+          ? 1.6 + Math.random() * 2.2
+          : this.isSluggish
+            ? 2.6 + Math.random() * 2.2
+            : 2 + Math.random() * 2.2;
+      }
     }
 
+    const cruiseMul = useBrain ? this.brain.cruise : 1;
     const dx = this.wanderTx - this.x;
     const dy = this.wanderTy - this.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const cruise = maxSpeed * (0.4 + energy * 0.6);
+    const cruise = maxSpeed * (0.4 + energy * 0.6) * cruiseMul;
     const desiredVx = (dx / dist) * cruise;
     const desiredVy = (dy / dist) * cruise * 0.9;
     const steer = this.isLively ? 2.8 : this.isSluggish ? 1.4 : 2.1;
@@ -260,7 +494,7 @@ export class Fish {
     this.vy += (desiredVy - this.vy) * Math.min(1, dt * steer);
 
     const speed = Math.hypot(this.vx, this.vy);
-    const cap = maxSpeed * (this.isLively ? 0.95 : 0.35 + energy * 0.55);
+    const cap = maxSpeed * (this.isLively ? 0.95 : 0.35 + energy * 0.55) * cruiseMul;
     if (speed > cap) {
       this.vx = (this.vx / speed) * cap;
       this.vy = (this.vy / speed) * cap;
@@ -272,7 +506,7 @@ export class Fish {
     const und = Math.sin(this.phase) * (3 + this.energy * 4);
     const pitch = Math.atan2(this.vy, Math.abs(this.vx) + 20) * 0.35;
     const sneeze = this.sneezeT > 0 ? Math.sin((1 - this.sneezeT / 0.7) * Math.PI) : 0;
-    const pal = paletteFor(shape, this.state.color || "#ffd166");
+    const pal = paletteFor(shape, this.displayColor);
     const flap = Math.sin(this.phase * 1.15) * (0.18 + this.energy * 0.22);
 
     ctx.save();
@@ -295,21 +529,28 @@ export class Fish {
     ctx.fill();
     ctx.restore();
 
-    const spec = SPECIES_ART[shape] || SPECIES_ART.goldfish;
+    const look = this.look;
+    const spec = styledSpec(SPECIES_ART[shape] || SPECIES_ART.goldfish, look);
     const blinking = this.blink > 0;
     const protrude = !!spec.far.out && (!blinking || spec.far.peek);
     if (protrude) {
       this.paintEye(ctx, spec.far, bodyW, bodyH, pal, spec.eye, false);
     }
-    spec.backFins(ctx, bodyW, bodyH, und, flap, pal);
+    spec.backFins(ctx, bodyW, bodyH, und, flap, pal, look);
     this.paintBody(ctx, spec, bodyW, bodyH, pal);
     this.paintFace(ctx, spec, bodyW, bodyH, pal, protrude);
-    spec.pectoral(ctx, bodyW, bodyH, flap, pal);
+    spec.pectoral(ctx, bodyW, bodyH, flap, pal, look);
 
     if (this.carrying) {
       const m = MOUTH_LOCAL[shape] || MOUTH_LOCAL.goldfish;
       ctx.beginPath();
-      ctx.arc(bodyW * m.x, bodyH * m.y, Math.max(6, bodyH * 0.12), 0, Math.PI * 2);
+      ctx.arc(
+        bodyW * (m.x + look.mouthX),
+        bodyH * (m.y + look.mouthY),
+        Math.max(6, bodyH * 0.12),
+        0,
+        Math.PI * 2
+      );
       ctx.fillStyle = "#ffb703";
       ctx.fill();
       strokeOutline(ctx, pal.ink, 2);
@@ -325,7 +566,7 @@ export class Fish {
     const { bodyW, bodyH, shape } = this.bodySize();
     const sneeze = Math.sin((1 - this.sneezeT / 0.7) * Math.PI);
     const pitch = Math.atan2(this.vy, Math.abs(this.vx) + 20) * 0.35;
-    const spec = SPECIES_ART[shape] || SPECIES_ART.goldfish;
+    const spec = styledSpec(SPECIES_ART[shape] || SPECIES_ART.goldfish, this.look);
     ctx.save();
     ctx.translate(
       this.x - sneeze * this.facing * 8,
@@ -390,65 +631,92 @@ export class Fish {
   }
 
   paintFace(ctx, spec, w, h, pal, farAlready) {
-    const expr = this.expression;
-    const blink = this.blink > 0;
-    const open = this.mouthOpen;
-    if (!farAlready && !spec.far.hide) this.paintEye(ctx, spec.far, w, h, pal, spec.eye, false);
-    this.paintEye(ctx, spec.near, w, h, pal, spec.eye, false);
+    const f = this.face;
+    const look = this.look;
+    const open = Math.max(this.mouthOpen, f.mouthOpen);
+    if (!farAlready && !spec.far.hide) this.paintEye(ctx, spec.far, w, h, pal, spec.eye, false, false);
+    this.paintEye(ctx, spec.near, w, h, pal, spec.eye, false, true);
 
-    const droop = expr === "sad" || expr === "hungry";
-    const lift = expr === "happy" ? -1 : droop ? 1 : 0;
-    for (const eye of [spec.far, spec.near]) {
+    // Lông mày: nâng / nghiêng / nhướn một bên theo nét mặt, cộng gen browTilt
+    const slant = faceSlant(f, look);
+    for (const [eye, isNear] of [
+      [spec.far, false],
+      [spec.near, true],
+    ]) {
       if (eye.hide || eye.nobrow) continue;
       const ex = w * eye.x;
       const ey = h * eye.y;
-      const er = h * eye.ry;
+      const er = h * eye.ry * f.eyeScale;
+      const lift = f.browLift + (isNear ? f.browNear : 0);
+      const baseY = ey - er * (1.22 + 0.55 * lift);
+      const backY = baseY - slant * er * 0.5;
+      const frontY = baseY + slant * er * 0.5;
+      const arch = Math.max(0.12, 0.45 * (1 + 0.4 * lift));
       ctx.beginPath();
-      ctx.moveTo(ex - er * 0.7, ey - er * (1.15 - lift * 0.15));
-      ctx.quadraticCurveTo(
-        ex,
-        ey - er * (1.55 - lift * 0.45),
-        ex + er * 0.75,
-        ey - er * (1.05 + lift * 0.2)
-      );
+      ctx.moveTo(ex - er * 0.7, backY);
+      ctx.quadraticCurveTo(ex, (backY + frontY) / 2 - er * arch, ex + er * 0.8, frontY);
       ctx.strokeStyle = pal.brow || pal.ink;
-      ctx.lineWidth = Math.max(1.6, er * 0.16);
+      ctx.lineWidth = Math.max(2.2, er * 0.2);
       ctx.lineCap = "round";
       ctx.stroke();
     }
 
-    const blushA = expr === "happy" ? 0.55 : droop ? 0.22 : 0.4;
-    ctx.fillStyle = `rgba(255,130,160,${blushA})`;
-    for (const b of spec.blush) {
-      ctx.beginPath();
-      ctx.ellipse(w * b.x, h * b.y, w * b.rx, h * b.ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (expr === "happy") {
-      const n = spec.near;
-      ctx.beginPath();
-      ctx.ellipse(w * n.x, h * n.y + h * n.ry * 0.72, w * n.rx * 0.7, h * n.ry * 0.22, 0, 0, Math.PI);
-      ctx.strokeStyle = pal.ink;
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
+    const blushA = Math.min(0.9, 0.4 * f.blush * look.blush);
+    if (blushA > 0.02) {
+      ctx.fillStyle = `rgba(255,130,160,${blushA})`;
+      for (const b of spec.blush) {
+        ctx.beginPath();
+        ctx.ellipse(w * b.x, h * b.y, w * b.rx, h * b.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    this.paintMouth(ctx, spec, w, h, pal, expr, open, blink);
+    // Nước mắt và mồ hôi chảy từ mắt gần
+    const n = spec.near;
+    const nrx = w * n.rx * f.eyeScale;
+    const nry = h * n.ry * f.eyeScale;
+    const nex = w * n.x;
+    const ney = h * n.y;
+    if (f.tear > 0.25) {
+      const p = (this.faceClock * 0.55) % 1;
+      const fade = p < 0.15 ? p / 0.15 : 1 - ((p - 0.15) / 0.85) * 0.7;
+      paintDrop(ctx, nex + nrx * 0.15, ney + nry * 0.7 + p * nry * 1.6, Math.max(nry * 0.3, h * 0.04), f.tear * fade);
+    }
+    if (f.sweat > 0.25) {
+      const p = (this.faceClock * 0.7) % 1;
+      paintDrop(ctx, nex - nrx * 1.35, ney - nry * 1.9 + p * nry * 0.7, Math.max(nry * 0.32, h * 0.045), f.sweat * (1 - p * 0.6));
+    }
+
+    // Cỡ miệng: co giãn quanh tâm miệng
+    const mx = w * spec.mouth.x;
+    const my = h * spec.mouth.y;
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.scale(look.mouthSize, look.mouthSize);
+    ctx.translate(-mx, -my);
+    this.paintMouth(ctx, spec, w, h, pal, open);
+    ctx.restore();
   }
 
-  paintEye(ctx, eye, w, h, pal, kind, ignoreBlink) {
+  /**
+   * Mắt: mống mắt + đồng tử nhìn theo gaze. Mí trên (cắt xiên theo mày) và mí dưới
+   * (nâng thành vòm = mắt cười) cắt thẳng lòng mắt nên da lộ ra tự nhiên, không đè màu.
+   * `isNear` chỉ mắt gần (là mắt bị nháy một bên).
+   */
+  paintEye(ctx, eye, w, h, pal, kind, ignoreBlink, isNear = false) {
+    const f = this.face;
     const ex = w * eye.x;
     const ey = h * eye.y;
-    const rx = w * eye.rx;
-    const ry = h * eye.ry;
-    const blink = !ignoreBlink && this.blink > 0;
-    const droop = this.expression === "sad" || this.expression === "hungry";
-    const happy = this.expression === "happy";
+    const rx = w * eye.rx * f.eyeScale;
+    const ry = h * eye.ry * f.eyeScale;
+    const winking = isNear && this.winkT > 0;
+    const closed = (!ignoreBlink && this.blink > 0) || winking || f.lid > 0.93;
 
-    if (blink) {
+    if (closed) {
+      const smile = f.lidLow > 0.35 || winking;
       ctx.beginPath();
       ctx.moveTo(ex - rx, ey);
-      const bow = happy ? -ry * 0.55 : ry * 0.35;
+      const bow = smile ? -ry * 0.55 : ry * 0.35;
       ctx.quadraticCurveTo(ex, ey + bow, ex + rx, ey);
       ctx.strokeStyle = pal.ink;
       ctx.lineWidth = Math.max(2.6, ry * 0.42);
@@ -457,18 +725,33 @@ export class Fish {
       return;
     }
 
+    const g = lidGeom(f, faceSlant(f, this.look), ex, ey, rx, ry);
+    const twinkle = 0.85 + 0.15 * Math.sin(this.faceClock * 6);
+
+    ctx.save();
+    clipEye(ctx, ex, ey, rx, ry, g, true);
+
     if (kind === "bean") {
       ctx.beginPath();
       ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#1c2430";
       ctx.fill();
+      // Mắt hạt đậu không có tròng trắng: ánh sáng trượt theo hướng nhìn
+      const ox = f.gazeX * rx * 0.3;
+      const oy = f.gazeY * ry * 0.25;
       ctx.fillStyle = "#fff";
       ctx.beginPath();
-      ctx.arc(ex - rx * 0.25, ey - ry * 0.28, rx * 0.28, 0, Math.PI * 2);
+      ctx.arc(ex - rx * 0.25 + ox, ey - ry * 0.28 + oy, rx * 0.28 * (1 + 0.3 * f.sparkle), 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(ex + rx * 0.22, ey - ry * 0.05, rx * 0.14, 0, Math.PI * 2);
+      ctx.arc(ex + rx * 0.22 + ox, ey - ry * 0.05 + oy, rx * 0.14, 0, Math.PI * 2);
       ctx.fill();
+      if (f.sparkle > 0.25) {
+        starPath(ctx, ex + rx * 0.3 + ox * 0.5, ey + ry * 0.38, rx * 0.26 * f.sparkle * twinkle);
+        ctx.fill();
+      }
+      ctx.restore();
+      strokeLids(ctx, pal, ex, ey, rx, ry, g);
       return;
     }
 
@@ -476,44 +759,53 @@ export class Fish {
     ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
     ctx.fillStyle = "#fffef8";
     ctx.fill();
-    strokeOutline(ctx, pal.ink, Math.max(1.8, ry * 0.14));
-    ctx.stroke();
 
     const iris = kind === "anime" ? { light: "#e2b07a", mid: "#6b3a1e", dark: "#241208" } : pal.iris;
-    const irx = rx * (kind === "anime" ? 0.72 : 0.62);
-    const iry = ry * (kind === "anime" ? 0.72 : 0.62);
-    const ig = ctx.createRadialGradient(ex - irx * 0.2, ey - iry * 0.2, irx * 0.1, ex, ey, irx);
+    const dil = 1 + (f.pupil - 1) * 0.12;
+    const irx = rx * (kind === "anime" ? 0.72 : 0.62) * dil;
+    const iry = ry * (kind === "anime" ? 0.72 : 0.62) * dil;
+    const ox = f.gazeX * Math.max(0, rx - irx) * 0.85;
+    const oy = f.gazeY * Math.max(0, ry - iry) * 0.85;
+    const cx = ex + ox;
+    const cy = ey + oy;
+    const ig = ctx.createRadialGradient(cx - irx * 0.2, cy - iry * 0.2, irx * 0.1, cx, cy, irx);
     ig.addColorStop(0, iris.light);
     ig.addColorStop(0.5, iris.mid);
     ig.addColorStop(1, iris.dark);
     ctx.beginPath();
-    ctx.ellipse(ex, ey + ry * 0.04, irx, iry, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + ry * 0.04, irx, iry, 0, 0, Math.PI * 2);
     ctx.fillStyle = ig;
     ctx.fill();
     ctx.beginPath();
-    ctx.ellipse(ex, ey + ry * 0.08, irx * 0.48, iry * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + ry * 0.08, irx * 0.48 * f.pupil, iry * 0.5 * f.pupil, 0, 0, Math.PI * 2);
     ctx.fillStyle = "#140e12";
     ctx.fill();
-    const glint = droop ? 0.55 : 1;
-    ctx.globalAlpha = glint;
+
+    // Ánh sáng: lớn và có sao khi long lanh (vui, rưng rưng)
+    const gx = ex + ox * 0.6;
+    const gy = ey + oy * 0.6;
     ctx.fillStyle = "#fff";
     ctx.beginPath();
-    ctx.arc(ex - irx * 0.35, ey - iry * 0.28, irx * 0.28, 0, Math.PI * 2);
+    ctx.arc(gx - irx * 0.35, gy - iry * 0.28, irx * 0.28 * (1 + 0.4 * f.sparkle), 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(ex + irx * 0.28, ey + iry * 0.22, irx * 0.12, 0, Math.PI * 2);
+    ctx.arc(gx + irx * 0.28, gy + iry * 0.22, irx * 0.12, 0, Math.PI * 2);
     ctx.fill();
-    ctx.globalAlpha = 1;
-
-    if (droop) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.fillStyle = pal.body;
-      ctx.fillRect(ex - rx, ey - ry, rx * 2, ry * 0.42);
-      ctx.restore();
+    if (f.sparkle > 0.25) {
+      starPath(ctx, gx + irx * 0.32, gy + iry * 0.3, irx * 0.34 * f.sparkle * twinkle);
+      ctx.fill();
     }
+    ctx.restore();
+
+    // Viền mắt chỉ ở phần còn lộ ra
+    ctx.save();
+    clipEye(ctx, ex, ey, rx, ry, g, false);
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+    strokeOutline(ctx, pal.ink, Math.max(1.8, ry * 0.14));
+    ctx.stroke();
+    ctx.restore();
+    strokeLids(ctx, pal, ex, ey, rx, ry, g);
 
     if (kind === "anime") {
       ctx.strokeStyle = pal.ink;
@@ -525,51 +817,87 @@ export class Fish {
     }
   }
 
-  paintMouth(ctx, spec, w, h, pal, expr, open) {
+  /**
+   * Miệng theo độ cong (mếu ↔ cười) và độ há. Cười to dùng kiểu miệng riêng của loài.
+   */
+  paintMouth(ctx, spec, w, h, pal, open) {
+    const f = this.face;
     const mx = w * spec.mouth.x;
     const my = h * spec.mouth.y;
+    const c = f.mouthCurve;
+    const mw = f.mouthW;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
+
     if (open > 0.05) {
-      const rw = w * 0.06 + open * w * 0.06;
-      const rh = h * 0.05 + open * h * 0.12;
+      const rw = w * (0.03 + 0.09 * open) * mw;
+      const rh = h * (0.025 + 0.145 * open);
       ctx.beginPath();
-      ctx.ellipse(mx, my, rw, rh, 0.2, 0, Math.PI * 2);
+      if (c > 0.5) {
+        // Há miệng cười (:D)
+        ctx.ellipse(mx, my - rh * 0.3, rw * 1.1, rh * 1.25, 0.12, 0, Math.PI);
+        ctx.closePath();
+      } else {
+        ctx.ellipse(mx, my, rw, rh, 0.2, 0, Math.PI * 2);
+      }
       ctx.fillStyle = "#2a1014";
       ctx.fill();
+      ctx.save();
+      ctx.clip();
       ctx.beginPath();
-      ctx.ellipse(mx, my + rh * 0.25, rw * 0.55, rh * 0.35, 0, 0, Math.PI * 2);
+      ctx.ellipse(mx, my + rh * 0.35, rw * 0.6, rh * 0.45, 0, 0, Math.PI * 2);
       ctx.fillStyle = "#ff7a90";
       ctx.fill();
-      strokeOutline(ctx, pal.ink, 2.2);
+      ctx.restore();
       ctx.beginPath();
-      ctx.ellipse(mx, my, rw, rh, 0.2, 0, Math.PI * 2);
+      if (c > 0.5) {
+        ctx.ellipse(mx, my - rh * 0.3, rw * 1.1, rh * 1.25, 0.12, 0, Math.PI);
+        ctx.closePath();
+      } else {
+        ctx.ellipse(mx, my, rw, rh, 0.2, 0, Math.PI * 2);
+      }
+      strokeOutline(ctx, pal.ink, 2.2);
       ctx.stroke();
       return;
     }
 
-    ctx.strokeStyle = pal.ink;
-    ctx.lineWidth = Math.max(2.2, h * 0.045);
-    const style = spec.mouth.happy;
-    ctx.beginPath();
-    if (expr === "sad") {
-      ctx.arc(mx, my + h * 0.1, w * 0.08, 1.05 * Math.PI, 1.95 * Math.PI);
-      ctx.stroke();
-      return;
-    }
-    if (expr === "hungry") {
-      ctx.ellipse(mx, my, w * 0.045, h * 0.055, 0, 0, Math.PI * 2);
-      ctx.fillStyle = "#3a1820";
+    if (f.tongue > 0.05) {
+      const t = f.tongue;
+      ctx.beginPath();
+      ctx.ellipse(mx + w * 0.015, my + h * 0.03 + h * 0.05 * t, w * 0.03, h * 0.02 + h * 0.05 * t, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#ff6b78";
       ctx.fill();
+      strokeOutline(ctx, pal.ink, 1.6);
       ctx.stroke();
+    }
+
+    const lineW = Math.max(2.2, h * 0.045);
+    ctx.strokeStyle = pal.ink;
+    ctx.lineWidth = lineW;
+
+    if (c > 0.6) {
+      // Cười tươi: kiểu miệng riêng từng loài, to dần theo độ cười
+      const s = mw * (0.9 + 0.3 * Math.min(1, (c - 0.6) / 0.5));
+      ctx.save();
+      ctx.translate(mx, my);
+      ctx.scale(s, s);
+      ctx.translate(-mx, -my);
+      ctx.lineWidth = lineW / s;
+      this.paintHappyMouth(ctx, spec.mouth.happy, mx, my, w, h, pal);
+      ctx.restore();
       return;
     }
-    if (expr !== "happy") {
-      ctx.moveTo(mx - w * 0.05, my);
-      ctx.quadraticCurveTo(mx, my + h * 0.04, mx + w * 0.05, my);
-      ctx.stroke();
-      return;
-    }
+
+    const hw = w * 0.055 * mw;
+    const y0 = my + Math.max(0, -c) * h * 0.05 - c * h * 0.018;
+    ctx.beginPath();
+    ctx.moveTo(mx - hw, y0);
+    ctx.quadraticCurveTo(mx, y0 + c * h * 0.14, mx + hw, y0);
+    ctx.stroke();
+  }
+
+  paintHappyMouth(ctx, style, mx, my, w, h, pal) {
+    ctx.beginPath();
     if (style === "u") {
       ctx.arc(mx, my - h * 0.02, w * 0.055, 0.15 * Math.PI, 0.85 * Math.PI);
       ctx.stroke();
@@ -603,6 +931,190 @@ export class Fish {
       ctx.fill();
     }
   }
+
+  /**
+   * Biểu tượng cảm xúc nhỏ cạnh đầu (Z khi buồn ngủ, ! khi giật mình, lấp lánh
+   * khi hào hứng). Vẽ trong toạ độ bể, không lật theo hướng cá.
+   */
+  drawEmotes(ctx) {
+    if (!FACE_EMOTES.enabled || this.departing) return;
+    const r = this.reaction;
+    if (r !== "sleepy" && r !== "surprised" && r !== "excited") return;
+    const { bodyW, bodyH } = this.bodySize();
+    const hx = this.x + this.facing * bodyW * 0.28;
+    const hy = this.y - bodyH * 0.78;
+    const t = this.faceClock;
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (r === "sleepy") {
+      for (let i = 0; i < 3; i++) {
+        const p = (t * 0.4 + i / 3) % 1;
+        ctx.globalAlpha = Math.sin(p * Math.PI) * 0.9;
+        ctx.font = `bold ${Math.round(8 + p * 8)}px sans-serif`;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(30,70,120,0.7)";
+        const x = hx + this.facing * p * 16;
+        const y = hy - p * 26;
+        ctx.strokeText("Z", x, y);
+        ctx.fillStyle = "#fff";
+        ctx.fillText("Z", x, y);
+      }
+    } else if (r === "surprised") {
+      const y = hy - 6 - Math.abs(Math.sin(t * 14)) * 3;
+      ctx.font = "bold 17px sans-serif";
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(120,40,10,0.75)";
+      ctx.strokeText("!", hx, y);
+      ctx.fillStyle = "#ffd23f";
+      ctx.fillText("!", hx, y);
+    } else {
+      for (let i = 0; i < 2; i++) {
+        const a = 0.5 + 0.5 * Math.sin(t * 5 + i * 2.4);
+        ctx.globalAlpha = a * Math.max(0.3, this.face.sparkle);
+        ctx.fillStyle = "#fff6b0";
+        ctx.strokeStyle = "rgba(200,140,20,0.6)";
+        ctx.lineWidth = 1;
+        starPath(ctx, hx + this.facing * (i ? 20 : -4), hy + (i ? -8 : -18), 3 + a * 3.5);
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Đặt nét mặt ngay (không chuyển mượt), dùng cho preview tĩnh. */
+  snapFace(personalityId = null) {
+    const p = personalityId ? PERSONALITIES[personalityId] : this.brain?.p;
+    this.reaction = this.pickReaction();
+    computeFaceTarget(this.faceT, {
+      mood: this.state.mood,
+      hunger: this.state.hunger,
+      reaction: this.reaction,
+      personality: p?.face,
+      exag: SPECIES_EXAG[this.species.shape] ?? 1,
+    });
+    Object.assign(this.face, this.faceT);
+  }
+}
+
+/**
+ * Hình học mí: mí trên là đa giác cắt xiên (đầu mõm hạ = dữ, nhướn = buồn / lo),
+ * mí dưới là hình tròn nâng lên (mắt cười).
+ */
+function lidGeom(f, slant, ex, ey, rx, ry) {
+  const s = Math.max(-1, Math.min(1, slant)) * 0.6;
+  const covBack = Math.min(1, f.lid * (1 - s) + Math.max(0, -slant) * 0.12);
+  const covFront = Math.min(1, f.lid * (1 + s) + Math.max(0, slant) * 0.22);
+  const g = { cover: false, low: false };
+  if (Math.max(covBack, covFront) > 0.07) {
+    g.cover = true;
+    g.yBack = ey - ry + 2 * ry * covBack;
+    g.yFront = ey - ry + 2 * ry * covFront;
+  }
+  if (f.lidLow > 0.05) {
+    g.low = true;
+    g.R = rx * 1.3;
+    g.cy = ey + ry - f.lidLow * ry * 1.5 + g.R;
+  }
+  return g;
+}
+
+/** Giới hạn vùng vẽ: lòng mắt (nếu inside) trừ phần mí trên và mí dưới che. */
+function clipEye(ctx, ex, ey, rx, ry, g, inside) {
+  if (inside) {
+    ctx.beginPath();
+    ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+    ctx.clip();
+  }
+  const x0 = ex - rx * 2.5;
+  const y0 = ey - ry * 3;
+  const bw = rx * 5;
+  const bh = ry * 6;
+  if (g.cover) {
+    ctx.beginPath();
+    ctx.rect(x0, y0, bw, bh);
+    ctx.moveTo(ex - rx - 2, ey - ry - 4);
+    ctx.lineTo(ex + rx + 2, ey - ry - 4);
+    ctx.lineTo(ex + rx + 2, g.yFront);
+    ctx.lineTo(ex - rx - 2, g.yBack);
+    ctx.closePath();
+    ctx.clip("evenodd");
+  }
+  if (g.low) {
+    ctx.beginPath();
+    ctx.rect(x0, y0, bw, bh);
+    ctx.moveTo(ex + g.R, g.cy);
+    ctx.arc(ex, g.cy, g.R, 0, Math.PI * 2);
+    ctx.clip("evenodd");
+  }
+}
+
+/** Nét mi: đường mép mí trên và mép mí dưới, trong lòng mắt. */
+function strokeLids(ctx, pal, ex, ey, rx, ry, g) {
+  if (!g.cover && !g.low) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(ex, ey, rx, ry, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.strokeStyle = pal.ink;
+  ctx.lineWidth = Math.max(1.4, ry * 0.11);
+  ctx.lineCap = "round";
+  if (g.cover) {
+    ctx.beginPath();
+    ctx.moveTo(ex - rx - 2, g.yBack);
+    ctx.lineTo(ex + rx + 2, g.yFront);
+    ctx.stroke();
+  }
+  if (g.low) {
+    ctx.beginPath();
+    ctx.arc(ex, g.cy, g.R, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Độ nghiêng mày tổng: nét mặt + gen browTilt (dương = dữ). */
+function faceSlant(f, look) {
+  return Math.max(-1.3, Math.min(1.3, f.browSlant + look.browTilt * 0.45));
+}
+
+/** Giọt nước (nước mắt / mồ hôi) có đuôi nhọn ở trên. */
+function paintDrop(ctx, x, y, r, alpha) {
+  if (alpha <= 0.02 || r <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, alpha);
+  ctx.beginPath();
+  ctx.moveTo(x, y - r * 1.9);
+  ctx.bezierCurveTo(x + r * 0.2, y - r * 1.0, x + r, y - r * 0.5, x + r, y);
+  ctx.arc(x, y, r, 0, Math.PI);
+  ctx.bezierCurveTo(x - r, y - r * 0.5, x - r * 0.2, y - r * 1.0, x, y - r * 1.9);
+  ctx.closePath();
+  ctx.fillStyle = "#bfe8ff";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(50,110,170,0.85)";
+  ctx.lineWidth = Math.max(1, r * 0.3);
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(x - r * 0.3, y - r * 0.1, r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Sao bốn cánh (đường dẫn, chưa fill). */
+function starPath(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const ang = (i * Math.PI) / 4 - Math.PI / 2;
+    const rad = i % 2 === 0 ? r : r * 0.35;
+    const px = x + Math.cos(ang) * rad;
+    const py = y + Math.sin(ang) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
 }
 
 const MOUTH_LOCAL = {
@@ -612,6 +1124,40 @@ const MOUTH_LOCAL = {
   betta: { x: 0.4, y: 0.08 },
   neon: { x: 0.46, y: 0.08 },
 };
+
+/**
+ * Áp gen mắt / miệng lên bản vẽ của loài (không sửa SPECIES_ART gốc).
+ * Mắt dịch theo eyeX/eyeY và nhân eyeSize; miệng dịch theo mouthX/mouthY.
+ */
+function styledSpec(spec, look) {
+  const shift = (eye) =>
+    eye.hide
+      ? eye
+      : {
+          ...eye,
+          x: eye.x + look.eyeX,
+          y: eye.y + look.eyeY,
+          rx: eye.rx * look.eyeSize,
+          ry: eye.ry * look.eyeSize,
+        };
+  return {
+    ...spec,
+    near: shift(spec.near),
+    far: shift(spec.far),
+    mouth: {
+      ...spec.mouth,
+      x: spec.mouth.x + look.mouthX,
+      y: spec.mouth.y + look.mouthY,
+    },
+  };
+}
+
+/** Co giãn đều quanh một điểm gốc vây, để vây to/nhỏ mà vẫn dính thân. */
+function scaleAbout(ctx, ax, ay, k) {
+  ctx.translate(ax, ay);
+  ctx.scale(k, k);
+  ctx.translate(-ax, -ay);
+}
 
 function lobe(ctx, ax, ay, c1x, c1y, tipx, tipy, c2x, c2y) {
   ctx.moveTo(ax, ay);
@@ -689,26 +1235,36 @@ const SPECIES_ART = {
         ctx.stroke();
       }
     },
-    backFins(ctx, w, h, und, flap, pal) {
+    backFins(ctx, w, h, und, flap, pal, look) {
       const tw = flap * h * 0.35;
+      ctx.save();
+      scaleAbout(ctx, -w * 0.28, 0, look.tailSize);
       paintFin(ctx, pal, pal.fin, 2.8, () => {
         lobe(ctx, -w * 0.28, -h * 0.05, -w * 0.55, -h * 0.85 + tw, -w * 0.95, -h * 0.28 + tw, -w * 0.55, -h * 0.02);
       });
       paintFin(ctx, pal, pal.fin, 2.8, () => {
         lobe(ctx, -w * 0.28, h * 0.05, -w * 0.55, h * 0.85 - tw, -w * 0.95, h * 0.28 - tw, -w * 0.55, h * 0.02);
       });
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, w * 0.05, -h * 0.36, look.dorsalSize);
       for (const ox of [-0.02, 0.12]) {
         paintFin(ctx, pal, pal.finDeep, 2.4, () => {
           lobe(ctx, w * ox, -h * 0.36, w * (ox + 0.08), -h * 0.85, w * (ox + 0.2), -h * 0.32, w * (ox + 0.06), -h * 0.4);
         });
       }
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, 0, h * 0.28, look.dorsalSize);
       paintFin(ctx, pal, pal.fin, 2.2, () => {
         lobe(ctx, -w * 0.02, h * 0.28, -w * 0.02, h * 0.62, -w * 0.16, h * 0.42, w * 0.02, h * 0.3);
       });
+      ctx.restore();
     },
-    pectoral(ctx, w, h, flap, pal) {
+    pectoral(ctx, w, h, flap, pal, look) {
       ctx.save();
       ctx.translate(w * 0.02, h * 0.18);
+      ctx.scale(look.pectoralSize, look.pectoralSize);
       ctx.rotate(-0.5 + flap);
       paintFin(ctx, pal, pal.fin, 2.2, () => {
         lobe(ctx, 0, 0, w * 0.02, h * 0.28, -w * 0.16, h * 0.16, -w * 0.02, h * 0.04);
@@ -755,8 +1311,10 @@ const SPECIES_ART = {
       ctx.lineWidth = 2;
       ctx.stroke();
     },
-    backFins(ctx, w, h, und, flap, pal) {
+    backFins(ctx, w, h, und, flap, pal, look) {
       const tw = flap * h * 0.28;
+      ctx.save();
+      scaleAbout(ctx, -w * 0.4, 0, look.tailSize);
       paintFin(ctx, pal, pal.fin, 2.6, () => {
         ctx.moveTo(-w * 0.4, -h * 0.1);
         ctx.quadraticCurveTo(-w * 0.78, -h * 0.58 + tw, -w * 1.02, -h * 0.2 + tw * 0.35);
@@ -774,21 +1332,29 @@ const SPECIES_ART = {
       ctx.strokeStyle = "rgba(255,255,255,0.45)";
       ctx.lineWidth = 1.6;
       ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, -w * 0.25, -h * 0.4, look.dorsalSize);
       paintFin(ctx, pal, pal.fin, 2.4, () => {
         ctx.moveTo(-w * 0.08, -h * 0.44);
         ctx.quadraticCurveTo(-w * 0.14, -h * 0.86, -w * 0.3, -h * 0.7);
         ctx.quadraticCurveTo(-w * 0.44, -h * 0.5, -w * 0.46, -h * 0.18);
         ctx.quadraticCurveTo(-w * 0.22, -h * 0.46, -w * 0.08, -h * 0.44);
       });
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, -w * 0.2, h * 0.3, look.dorsalSize);
       paintFin(ctx, pal, pal.fin, 2.3, () => {
         ctx.moveTo(-w * 0.06, h * 0.32);
         ctx.quadraticCurveTo(-w * 0.2, h * 0.66, -w * 0.38, h * 0.28);
         ctx.quadraticCurveTo(-w * 0.22, h * 0.2, -w * 0.06, h * 0.32);
       });
+      ctx.restore();
     },
-    pectoral(ctx, w, h, flap, pal) {
+    pectoral(ctx, w, h, flap, pal, look) {
       ctx.save();
       ctx.translate(w * 0.1, h * 0.1);
+      ctx.scale(look.pectoralSize, look.pectoralSize);
       ctx.rotate(-0.45 + flap);
       paintFin(ctx, pal, pal.fin, 2.2, () => {
         ctx.moveTo(0, 0);
@@ -834,27 +1400,37 @@ const SPECIES_ART = {
         ctx.fill();
       }
     },
-    backFins(ctx, w, h, und, flap, pal) {
+    backFins(ctx, w, h, und, flap, pal, look) {
       const tw = flap * h * 0.3;
       const g = ctx.createLinearGradient(-w * 0.4, 0, -w * 1.1, 0);
       g.addColorStop(0, pal.finA);
       g.addColorStop(1, pal.finB);
+      ctx.save();
+      scaleAbout(ctx, -w * 0.32, 0, look.tailSize);
       paintFin(ctx, pal, g, 2.8, () => {
         ctx.moveTo(-w * 0.32, 0);
         ctx.quadraticCurveTo(-w * 0.7, -h * 0.7 + tw, -w * 1.05, -h * 0.08 + tw);
         ctx.quadraticCurveTo(-w * 0.75, 0, -w * 1.05, h * 0.08 - tw);
         ctx.quadraticCurveTo(-w * 0.7, h * 0.7 - tw, -w * 0.32, 0);
       });
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, w * 0.1, -h * 0.4, look.dorsalSize);
       paintFin(ctx, pal, pal.finA, 2.6, () => {
         lobe(ctx, -w * 0.05, -h * 0.4, w * 0.12, -h * 0.95, w * 0.38, -h * 0.34, w * 0.08, -h * 0.46);
       });
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, -w * 0.07, h * 0.33, look.dorsalSize);
       paintFin(ctx, pal, pal.finB, 2.3, () => {
         lobe(ctx, -w * 0.08, h * 0.32, -w * 0.05, h * 0.62, -w * 0.22, h * 0.4, -w * 0.06, h * 0.34);
       });
+      ctx.restore();
     },
-    pectoral(ctx, w, h, flap, pal) {
+    pectoral(ctx, w, h, flap, pal, look) {
       ctx.save();
       ctx.translate(w * 0.04, h * 0.2);
+      ctx.scale(look.pectoralSize, look.pectoralSize);
       ctx.rotate(-0.6 + flap);
       paintFin(ctx, pal, pal.finB, 2.3, () => {
         lobe(ctx, 0, 0, w * 0.04, h * 0.26, -w * 0.14, h * 0.12, 0, h * 0.04);
@@ -889,8 +1465,10 @@ const SPECIES_ART = {
         ctx.stroke();
       }
     },
-    backFins(ctx, w, h, und, flap, pal) {
+    backFins(ctx, w, h, und, flap, pal, look) {
       const tw = flap * h * 0.45;
+      ctx.save();
+      scaleAbout(ctx, -w * 0.28, 0, look.tailSize);
       paintFin(ctx, pal, pal.fin, 2.6, () => {
         ctx.moveTo(-w * 0.28, 0);
         ctx.lineTo(-w * 0.85, -h * 0.42 + tw);
@@ -898,6 +1476,9 @@ const SPECIES_ART = {
         ctx.lineTo(-w * 0.88, h * 0.4 - tw);
         ctx.closePath();
       });
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, w * 0.05, -h * 0.3, look.dorsalSize);
       ctx.beginPath();
       ctx.moveTo(-w * 0.12, -h * 0.3);
       ctx.lineTo(w * 0.02, -h * 0.78);
@@ -909,13 +1490,18 @@ const SPECIES_ART = {
       ctx.fill();
       strokeOutline(ctx, pal.ink, 2.4);
       ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, -w * 0.05, h * 0.18, look.dorsalSize);
       paintFin(ctx, pal, pal.fin, 2.3, () => {
         lobe(ctx, -w * 0.05, h * 0.18, -w * 0.2, h * 0.55, -w * 0.28, h * 0.22, -w * 0.04, h * 0.16);
       });
+      ctx.restore();
     },
-    pectoral(ctx, w, h, flap, pal) {
+    pectoral(ctx, w, h, flap, pal, look) {
       ctx.save();
       ctx.translate(w * 0.02, h * 0.12);
+      ctx.scale(look.pectoralSize, look.pectoralSize);
       ctx.rotate(0.7 + flap);
       paintFin(ctx, pal, pal.fin, 2.3, () => {
         lobe(ctx, 0, 0, w * 0.2, h * 0.05, w * 0.12, h * 0.28, 0, h * 0.08);
@@ -978,8 +1564,10 @@ const SPECIES_ART = {
       ctx.lineWidth = Math.max(2.6, w * 0.03);
       ctx.stroke();
     },
-    backFins(ctx, w, h, und, flap, pal) {
+    backFins(ctx, w, h, und, flap, pal, look) {
       const tw = flap * h * 0.28;
+      ctx.save();
+      scaleAbout(ctx, -w * 0.42, 0, look.tailSize);
       sheerFin(ctx, pal, 2.4, () => {
         ctx.moveTo(-w * 0.42, -h * 0.05);
         ctx.quadraticCurveTo(-w * 0.72, -h * 0.5 + tw, -w * 1.02, -h * 0.38 + tw * 0.35);
@@ -994,6 +1582,9 @@ const SPECIES_ART = {
         [-w * 0.46, h * 0.02, -w * 0.96, h * 0.1],
         [-w * 0.46, h * 0.02, -w * 0.96, h * 0.26],
       ]);
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, -w * 0.02, -h * 0.3, look.dorsalSize);
       sheerFin(ctx, pal, 2.3, () => {
         ctx.moveTo(w * 0.02, -h * 0.3);
         ctx.lineTo(-w * 0.06, -h * 0.9);
@@ -1005,6 +1596,9 @@ const SPECIES_ART = {
         [-w * 0.08, -h * 0.24, -w * 0.16, -h * 0.58],
         [-w * 0.14, -h * 0.2, -w * 0.24, -h * 0.36],
       ]);
+      ctx.restore();
+      ctx.save();
+      scaleAbout(ctx, w * 0.02, h * 0.16, look.dorsalSize);
       sheerFin(ctx, pal, 2.2, () => {
         ctx.moveTo(w * 0.02, h * 0.16);
         ctx.quadraticCurveTo(-w * 0.14, h * 0.58, -w * 0.4, h * 0.18);
@@ -1019,10 +1613,12 @@ const SPECIES_ART = {
         ctx.quadraticCurveTo(w * 0.02, h * 0.42, -w * 0.1, h * 0.26);
         ctx.quadraticCurveTo(-w * 0.02, h * 0.14, w * 0.08, h * 0.16);
       });
+      ctx.restore();
     },
-    pectoral(ctx, w, h, flap, pal) {
+    pectoral(ctx, w, h, flap, pal, look) {
       ctx.save();
       ctx.translate(w * 0.04, h * 0.1);
+      ctx.scale(look.pectoralSize, look.pectoralSize);
       ctx.rotate(-0.7 + flap);
       sheerFin(ctx, pal, 2.1, () => {
         ctx.moveTo(0, 0);
@@ -1092,7 +1688,17 @@ function paletteFor(shape, user) {
   };
 }
 
-export function drawFishPreview(canvas, speciesId, color, growth = 0.7, hunger = 80, mood = 80) {
+export function drawFishPreview(
+  canvas,
+  speciesId,
+  color,
+  growth = 0.7,
+  hunger = 80,
+  mood = 80,
+  look = null,
+  sex = null,
+  personality = null
+) {
   const ctx = canvas.getContext("2d");
   const w = canvas.width;
   const h = canvas.height;
@@ -1117,6 +1723,8 @@ export function drawFishPreview(canvas, speciesId, color, growth = 0.7, hunger =
     growth: Math.min(growth, 0.62),
     hunger,
     mood,
+    look,
+    sex,
   });
   ctx.save();
   ctx.translate(w * 0.56, h * 0.56);
@@ -1126,6 +1734,8 @@ export function drawFishPreview(canvas, speciesId, color, growth = 0.7, hunger =
   fish.facing = 1;
   fish.phase = performance.now() / 180;
   fish.bob = performance.now() / 400;
+  fish.faceClock = performance.now() / 1000;
+  fish.snapFace(personality);
   fish.draw(ctx);
   ctx.restore();
 }

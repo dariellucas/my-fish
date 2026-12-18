@@ -1,7 +1,7 @@
 # My Fish — Gameplay
 
 > Cập nhật khi đổi cơ chế chơi, loài cá, hoặc hành vi.  
-> Lần rà soát gần nhất: 2026-12-16 (hướng dẫn đẻ trong UI)
+> Lần rà soát gần nhất: 2026-12-18 (giới tính trống/mái và điều kiện đẻ)
 
 ## Tóm tắt
 
@@ -36,7 +36,12 @@ Art: **kawaii góc 3/4** vẽ bằng Canvas ([`js/fish.js`](../js/fish.js)) — 
 | `neon` | Cá neon | `neon` | Mặt ngọc, sọc sóng và đốm cam, mắt tím, miệng chữ D có lưỡi, vây sọc cam–xanh |
 | `mun` | Cá mún | `blob` | Tròn hai tông ngọc–xanh dương, vảy lưng, mắt anime, môi chữ c, vây xanh chuyển lime |
 
-Cảm xúc trên mặt: `happy` (lông mày nâng, má rõ, miệng cười riêng từng loài), `neutral` (mỉm ngắn), `sad` / `hungry` (lông mày cụp, mí trễ), `chomp` (há miệng + lưỡi). Nháy mắt: `^ ^` khi vui, `u u` khi bình thường / buồn / đói.
+Nét mặt (xem [`js/face.js`](../js/face.js)): mặt là bộ tham số liên tục, đổi mượt chứ không nhảy bậc.
+
+- **Cảm xúc nền** theo mood và độ no: vui (mắt cười cong, má đỏ, miệng cười to kiểu riêng từng loài, mắt long lanh), bình thường (mỉm nhẹ), buồn (mày xếch lo lắng, mắt to rưng rưng, nước mắt, miệng mếu), đói (mí sụp, đồng tử nhỏ, miệng há nhỏ).
+- **Phản ứng ngắn**: giật mình khi thả mồi hoặc ném bóng (mắt tròn, miệng O, dấu `!`), hào hứng khi ăn xong / chơi xong (mắt cười, miệng cười há, sao lấp lánh), háo hức khi đuổi mồi / bóng / con trỏ, đang đớp, tò mò khi soi đồ trang trí, sợ khi trốn (mày xếch, giọt mồ hôi), buồn ngủ khi nằm nghỉ (mí sụp, nháy chậm, chữ `Z`), đang hỏi bài (nhướn một bên mày), hắt xì.
+- **Tính cách trên mặt**: Nhát (mày lo lắng, đồng tử to, má đỏ, hay liếc ra sau), Tò mò (một mày nhướn, mắt to, hay nhìn quanh), Tham ăn (mắt lấp lánh, miệng hé, thỉnh thoảng liếm môi), Nghịch (cười toe, nháy mắt, lè lưỡi), Điềm đạm (mí hơi sụp, mỉm nhẹ).
+- Mắt nhìn theo hướng bơi hoặc theo mồi / bóng / con trỏ. Thỉnh thoảng nháy đôi; buồn ngủ nháy chậm.
 
 Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 
@@ -58,6 +63,8 @@ Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 | `completedJobs` | Job đã làm xong | Reset chu kỳ khi hết pool |
 | `lastPlayAt` | Timestamp chơi bóng gần nhất | Lưu khi fetch xong; **không** dùng để trừ mood khi reload (neglect là timer phiên) |
 | `companions` | Cá mua thêm và cá con | Cá mua không có `size` (đã lớn). Cá con có `size` 0.1–1 |
+| `sex` | Giới tính `"m"` (trống) / `"f"` (mái) của cá chính (cũng nằm trong mỗi `companions[]`) | Người chơi chọn lúc tạo cá và lúc mua cá; cá con random 50/50. Save cũ thiếu field: mỗi cá nhận giới ngược với con gần nhất cùng loài (cá chính trước) nên cá cũ vẫn đẻ được |
+| `look` | Gen ngoại hình riêng của cá chính (cũng nằm trong mỗi `companions[]`) | Tỉ lệ thân, mắt, miệng, vây, lông mày, má hồng; random trong khoảng cho phép. Cá con thừa hưởng từ bố mẹ + biến dị nhẹ. Save cũ thiếu field = sinh cố định theo id |
 | `breedAt` | Lần đẻ gần nhất theo loài | Timestamp giờ thật. Tắt game không nở thêm cá |
 | `pairWait` | Giây đã chờ đẻ theo loài | Chỉ tăng khi game đang mở và đủ điều kiện. Tải lại trang không mất |
 | `breedTipSeen` | Đã hiện tip cách có cá con | `false` lúc tạo cá mới. Save cũ thiếu field = đã xem |
@@ -133,15 +140,16 @@ Chỉ chạy khi **game đang mở**. Tắt máy không nở cá và không làm
 
 ### Người chơi biết cách nào
 
-- Modal **Mua cá**: khối **Muốn có cá con?** với checklist live (cặp cùng loài, nhà trên cát, no, nước trong, chờ/nghỉ). Blurb nói rõ mua để chọn loài/màu; đẻ trong bể không tốn xu
+- Modal **Mua cá**: khối **Muốn có cá con?** với checklist live (một trống + một mái cùng loài, nhà trên cát, no, nước trong, chờ/nghỉ). Blurb nói rõ mua để chọn loài/giới tính/màu; đẻ trong bể không tốn xu
 - Modal **Trang trí**: cửa hàng và tab Sắp đặt nhắc cần **2** món trên cát để bố mẹ có nhà
-- Tip **một lần** (`breedTipSeen`) khi bể lần đầu có cặp trưởng thành cùng loài: hint “Hai bạn cùng loài có thể có bé nếu no, nước sạch và có nhà trên cát”. Save cũ thiếu field = đã xem
+- Tip **một lần** (`breedTipSeen`) khi bể lần đầu có cặp trống + mái trưởng thành cùng loài: hint “Một trống và một mái cùng loài có thể có bé nếu no, nước sạch và có nhà trên cát”. Có hai cá lớn cùng loài nhưng cùng giới thì hint “Cần một trống và một mái cùng loài để có bé” (và thoại `needMate`). Save cũ thiếu field = đã xem
 - Thanh **next-step** ưu tiên gợi ý đẻ khi đã có cặp (sau đói / nước bẩn khẩn cấp): thiếu nhà, cần ăn, cần lọc, hoặc đếm phút đang chờ
 - Hint đáy + thoại cá khi thiếu nhà / thiếu chăm / đang chờ (kèm ước lượng phút)
 
 ### Điều kiện
 
-- Cần **hai cá trưởng thành cùng loài** (`size` không có hoặc ≥ 1). Bé chưa đủ 1 thì chưa đẻ
+- Cần **một trống và một mái trưởng thành cùng loài** (`size` không có hoặc ≥ 1). Bé chưa đủ 1 thì chưa đẻ. Cùng giới thì không đẻ (`breedPairOf` trong `game.js`)
+- **Dấu hiệu giới tính** (chỉ khi trưởng thành, hệ số `SEX_TRAITS` trong `config.js`): trống có vây đuôi/lưng to hơn và màu rực hơn; mái có thân tròn hơn và má hồng đậm hơn. Cá con trông trung tính. Danh sách **Cá trong bể** hiện ♂/♀
 - Cần **nhà**: ít nhất **2** món đã đặt trên cát (`BREED_HOME_MIN`). Đồ còn trong kho chưa tính. Thiếu thì giờ chờ dừng, hint “Đặt thêm đồ lên cát để bố mẹ có nhà nhé”
 - Độ no **trên 40** và nước **sạch hơn 50**. Thiếu thì giờ chờ dừng, hint “Bố mẹ cần no và nước trong hơn đã”
 - **Lần đầu** của loài: chờ **8 phút** (`BREED_DELAY_SEC`). Hint “Bố mẹ đang ở bên nhau… khoảng N phút nữa”. `pairWait` lưu trong save
@@ -164,6 +172,12 @@ Trong **Mua cá**, mỗi con mua thêm hoặc cá con có nút **Thả về bi�
 - Cá đuổi → nhặt → mang về điểm thả → tăng mood
 
 Nguồn: [`js/ball.js`](../js/ball.js).
+
+## Cá hỏi bài
+
+Khi bể yên (không chơi bóng, sắp đồ, cho ăn, không mở modal, không có câu thoại nào đang hiện), sau một khoảng ngẫu nhiên ([`ASK_FISH`](../js/config.js)) một chú cá lớn đứng im và hiện bong bóng câu hỏi lấy từ kho câu hỏi (ưu tiên câu chưa làm). Bấm vào cá hoặc bong bóng thì mở thẳng câu đó trong modal Đi làm, đúng thì nhận xu như bình thường. Không ai bấm sau `ttl` giây, hoặc bắt đầu cho ăn / chơi bóng / mở modal, thì cá bơi lại. Cá con (`dependent`) không hỏi.
+
+Nguồn: [`js/ask.js`](../js/ask.js), `Game.updateAsk` / `Game.tryAnswerAsk`, `Fish.askHold`.
 
 ## Thoại manga
 

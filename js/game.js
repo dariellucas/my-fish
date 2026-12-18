@@ -32,11 +32,17 @@ import {
   getDecoration,
   getSpecies,
   DECORATIONS,
+  SEX,
+  isSex,
 } from "./config.js";
 import { Fish } from "./fish.js";
+import { Brain } from "./brain.js";
+import { isLook, lookFromId, makeLook, mixLook, sanitizeLook } from "./look.js";
 import { Tank } from "./tank.js";
 import { Ball } from "./ball.js";
 import { SpeechBubbles } from "./speech.js";
+import { FishAsk } from "./ask.js";
+import { getAvailableJobs, allJobs } from "./jobs.js";
 import {
   drawPlacedDecorations,
   hitTestDecor,
@@ -45,6 +51,10 @@ import {
 } from "./decorations.js";
 import { saveState } from "./storage.js";
 import { playSfx } from "./audio.js";
+
+function randomSex() {
+  return Math.random() < 0.5 ? SEX.male : SEX.female;
+}
 
 function formatWaitMins(mins) {
   const n = Math.max(1, Math.ceil(Number(mins) || 0));
@@ -63,12 +73,28 @@ export class Game {
     this.ctx = canvas.getContext("2d");
     this.state = state;
     this.onStateChange = onStateChange;
+    // Save cũ chưa có gen ngoại hình: sinh cố định theo id để không đổi mặt mỗi lần tải lại
+    if (!isLook(state.look)) {
+      state.look = lookFromId(`main:${state.createdAt || state.name || ""}`);
+    }
+    if (Array.isArray(state.companions)) {
+      for (const row of state.companions) {
+        if (row && !isLook(row.look)) row.look = lookFromId(row.id);
+      }
+    }
     this.fish = new Fish(state);
     this.fish.placed = false;
     this.fish.scaleMul = 1;
     this.fish.dependent = false;
     this.fish.record = null;
+    this.fish.brain = new Brain(this.fish, this.state);
     this.companions = [];
+    /** Thế giới mà bộ não cá nhìn thấy (cập nhật mỗi frame). */
+    this.world = {
+      fishes: [],
+      decor: [],
+      say: (fish, lines) => this.brainSay(fish, lines),
+    };
     this.fetcher = null;
     this.speaker = this.fish;
     this.breedAcc = 0;
@@ -81,11 +107,14 @@ export class Game {
     this.nestSaid = {};
     this.breedCareSaid = false;
     this.breedHomeSaid = false;
+    this.breedMateSaid = false;
     /** Cá đang bơi ra khỏi bể sau khi thả về biển. Không còn trong save. */
     this.leaving = [];
     this.tank = new Tank();
     this.ball = new Ball();
     this.speech = new SpeechBubbles();
+    /** Cá thỉnh thoảng đứng im và hỏi một câu trong kho */
+    this.ask = new FishAsk();
     this.playMode = false;
     this.fetchPhase = "idle"; // idle | aim | fly | seek | return | done
     this.foodParticles = [];
@@ -219,7 +248,10 @@ export class Game {
     this.persist(true);
 
     this.chompCooldown = 0;
-    for (const fish of this.allFish()) fish.wiggleBoost = 2;
+    for (const fish of this.allFish()) {
+      fish.wiggleBoost = 2;
+      fish.react("surprised", 0.6);
+    }
 
     // Rắc thức ăn phía trên — cả bể bơi tới đớp
     const n = Math.min(14, 7 + this.companions.length * 2);
@@ -387,6 +419,8 @@ export class Game {
       name,
       species: spec.id,
       color: draft.color,
+      sex: isSex(draft.sex) ? draft.sex : randomSex(),
+      look: sanitizeLook(draft.look) || makeLook(),
     };
     this.state.companions = [...roster, record];
     const fish = this.spawnCompanion(record);
@@ -417,8 +451,27 @@ export class Game {
     return groups;
   }
 
-  /** Có ít nhất một loài với ≥ 2 cá lớn. */
+  /**
+   * Một trống và một mái trong nhóm cá lớn cùng loài.
+   * @returns {{ male: Fish, female: Fish } | null}
+   */
+  breedPairOf(parents) {
+    const male = parents.find((fish) => fish.state.sex === SEX.male);
+    const female = parents.find((fish) => fish.state.sex === SEX.female);
+    return male && female ? { male, female } : null;
+  }
+
+  /** Có ít nhất một loài với một trống và một mái trưởng thành. */
   hasBreedPair() {
+    for (const parents of this.adultGroups().values()) {
+      if (this.breedPairOf(parents)) return true;
+    }
+    return false;
+  }
+
+  /** Có loài với ≥ 2 cá lớn nhưng cùng giới, chưa loài nào đủ cặp. */
+  needsMate() {
+    if (this.hasBreedPair()) return false;
     for (const parents of this.adultGroups().values()) {
       if (parents.length >= 2) return true;
     }
@@ -451,7 +504,7 @@ export class Game {
     this.pendingBreedTip = false;
     this.breedTipQuiet = 5.5;
     this.setHint(
-      "Hai bạn cùng loài có thể có bé nếu no, nước sạch và có nhà trên cát",
+      "Một trống và một mái cùng loài có thể có bé nếu no, nước sạch và có nhà trên cát",
       5.5
     );
     return true;
@@ -488,7 +541,7 @@ export class Game {
     const adultsLeft = this.allFish().filter(
       (item) => this.isAdult(item) && item.state.species === speciesId
     );
-    if (adultsLeft.length < 2) {
+    if (!this.breedPairOf(adultsLeft)) {
       this.pairWait[speciesId] = 0;
       this.nestSaid[speciesId] = false;
     }
@@ -683,6 +736,7 @@ export class Game {
     if (!this.playMode || !this.ball.held) return;
     this.ball.release();
     this.fetchPhase = "fly";
+    for (const fish of this.allFish()) fish.react("surprised", 0.45);
     this.setHint("Cá đang đuổi theo!", 1.5);
     playSfx("throw");
   }
@@ -748,6 +802,7 @@ export class Game {
     this.updateFood(dt);
     this.updateEating(dt);
     this.updateMoodSpeech(dt);
+    this.updateAsk(dt);
 
     for (const s of this.eatSparks) {
       s.life -= dt;
@@ -767,7 +822,8 @@ export class Game {
     }
     this.growBabies(dt);
     this.guideBabies();
-    for (const fish of this.allFish()) fish.update(dt, this.bounds);
+    this.refreshWorld();
+    for (const fish of this.allFish()) fish.update(dt, this.bounds, this.world);
     this.updateLeaving(dt);
     this.separateFish();
     this.speech.update(dt);
@@ -832,6 +888,9 @@ export class Game {
    * Ưu tiên thấp hơn đói / nước bẩn khẩn cấp.
    */
   breedGuideLine() {
+    if (this.needsMate() && this.allFish().length < MAX_FISH) {
+      return "Cần một trống và một mái cùng loài để có bé";
+    }
     if (!this.hasBreedPair()) return "";
     if (this.allFish().length >= MAX_FISH) return "";
     if (!this.homeReady()) {
@@ -852,7 +911,7 @@ export class Game {
     const breedAt = this.state.breedAt || {};
     let bestLeft = null;
     for (const [speciesId, parents] of this.adultGroups()) {
-      if (parents.length < 2) continue;
+      if (!this.breedPairOf(parents)) continue;
       const last = Number(breedAt[speciesId]) || 0;
       if (last && now - last < BREED_COOLDOWN_SEC * 1000) continue;
       const delay = last ? BREED_RETURN_DELAY_SEC : BREED_DELAY_SEC;
@@ -998,12 +1057,21 @@ export class Game {
 
     const fishes = this.allFish().filter((fish) => !fish.dependent);
     fishes.forEach((fish, i) => {
+      // Cá đang hỏi bài đứng im, không chạy theo con trỏ
+      if (fish.askHold) return;
       let x = this.hoverX;
       let y = this.hoverY;
       if (i > 0) {
         const ang = ((i - 1) / Math.max(1, fishes.length - 1)) * Math.PI * 2;
         x += Math.cos(ang) * 48;
         y += Math.sin(ang) * 34;
+      }
+      // Cá nhát đứng xa con trỏ hơn một chút, cá bạo dạn lại gần
+      const standoff = fish.brain?.p.hoverStandoff || 0;
+      if (standoff) {
+        const a = i * 2.4 + 0.8;
+        x += Math.cos(a) * standoff;
+        y += Math.sin(a) * standoff * 0.7;
       }
       fish.setTarget(x, y, "follow");
       fish.wiggleBoost = Math.max(fish.wiggleBoost, 1.2);
@@ -1163,6 +1231,7 @@ export class Game {
       for (const fish of this.allFish()) {
         fish.clearTarget("celebrate");
         fish.wiggleBoost = 3.5;
+        fish.react("excited", 3);
       }
       this.sayFrom(this.fish, DIALOGUE.fedDone, {
         style: "exclaim",
@@ -1266,6 +1335,7 @@ export class Game {
         const homeX = this.bounds.cx;
         const homeY = this.bounds.h * 0.72;
         hero.setTarget(homeX, homeY, "return");
+        hero.react("excited", 2);
         this.sayFrom(hero, DIALOGUE.pickBall, {
           style: "exclaim",
           category: "pickBall",
@@ -1291,6 +1361,7 @@ export class Game {
     hero.carrying = false;
     hero.clearTarget("celebrate");
     hero.wiggleBoost = 4;
+    hero.react("excited", 3.5);
     this.fetcher = null;
     this.state.lastPlayAt = Date.now();
     this.neglectSec = 0;
@@ -1366,8 +1437,10 @@ export class Game {
     this.drawFishLabels(ctx);
     this.tank.drawMurk(ctx, w, h, water.cleanliness);
     for (const fish of school) fish.drawSneeze(ctx);
+    for (const fish of school) fish.drawEmotes(ctx);
     const speaker = this.speaker || this.fish;
     this.speech.draw(ctx, speaker.x, speaker.y, speaker.facing, this.bounds);
+    this.ask.draw(ctx, this.bounds, t);
   }
 
   allFish() {
@@ -1400,7 +1473,70 @@ export class Game {
     return best || this.fish;
   }
 
+  /** Cập nhật dữ liệu cho bộ não: danh sách cá và vị trí đồ trang trí. */
+  refreshWorld() {
+    const { w, h } = this.bounds;
+    const world = this.world;
+    world.fishes = this.allFish();
+    const placed = Array.isArray(this.state.placedDecor) ? this.state.placedDecor : [];
+    world.decor = placed.map((d) => ({ x: d.xNorm * w, y: d.yNorm * h }));
+  }
+
+  /** Cá tự nói theo tính cách — chỉ khi bubble đang rảnh, không chen câu khác. */
+  brainSay(fish, lines) {
+    if (this.playMode || this.feeding || this.hoverActive || this.uiPaused) return;
+    const sp = this.speech;
+    if (sp.current || sp.queue.length || sp.categoryCooldown.has("brain")) return;
+    this.sayFrom(fish, lines, { category: "brain", categoryCooldown: 14, duration: 1.6 });
+  }
+
+  /** Lên lịch / dọn việc cá đứng im hỏi bài. */
+  updateAsk(dt) {
+    const ask = this.ask;
+    const busy = this.playMode || this.decorateMode || this.feeding || this.uiPaused;
+
+    if (ask.active) {
+      const fish = ask.active.fish;
+      if (busy || fish.departing || !this.allFish().includes(fish)) {
+        ask.cancel();
+        return;
+      }
+      ask.update(dt);
+      return;
+    }
+
+    if (busy) return;
+    // Chỉ hỏi khi bể yên ắng: không có câu thoại nào đang hiện
+    if (this.speech.current || this.speech.queue.length) return;
+
+    ask.timer -= dt;
+    if (ask.timer > 0) return;
+
+    const candidates = this.allFish().filter((f) => !f.dependent && !f.departing);
+    let pool = getAvailableJobs(this.state.completedJobs || []);
+    if (!pool.length) pool = allJobs();
+    if (!candidates.length || !pool.length) {
+      ask.timer = 20;
+      return;
+    }
+    const fish = candidates[Math.floor(Math.random() * candidates.length)];
+    const job = pool[Math.floor(Math.random() * pool.length)];
+    ask.start(fish, job);
+    playSfx("bubble");
+  }
+
+  /** Bấm vào cá đang hỏi: trả về câu hỏi (và cho cá bơi lại), không thì null. */
+  tryAnswerAsk(x, y) {
+    const ask = this.ask;
+    if (!ask.active || !ask.hit(x, y)) return null;
+    const job = ask.active.job;
+    ask.cancel();
+    return job;
+  }
+
   sayFrom(fish, lines, opts) {
+    // Đang hỏi bài thì không chen câu thoại khác (trừ câu khẩn cấp)
+    if (this.ask?.active && !opts?.force) return;
     this.speaker = fish || this.fish;
     this.speech.sayRandom(lines, opts);
   }
@@ -1409,6 +1545,7 @@ export class Game {
     const fish = new Fish(companionView(this.state, record));
     fish.rosterId = record.id;
     fish.record = record;
+    fish.brain = new Brain(fish, record);
     const size = record.size == null ? 1 : record.size;
     fish.scaleMul = size;
     fish.dependent = size < BABY_FREE_SIZE;
@@ -1462,14 +1599,27 @@ export class Game {
     const groups = this.adultGroups();
 
     for (const id of Object.keys(this.pairWait)) {
-      if (!groups.has(id) || groups.get(id).length < 2) {
+      if (!groups.has(id) || !this.breedPairOf(groups.get(id))) {
         this.pairWait[id] = 0;
         this.nestSaid[id] = false;
       }
     }
 
-    const hasPair = [...groups.values()].some((parents) => parents.length >= 2);
-    if (!hasPair || this.allFish().length >= MAX_FISH) return;
+    const hasPair = [...groups.values()].some((parents) => this.breedPairOf(parents));
+    if (!hasPair) {
+      if (this.needsMate() && !this.breedMateSaid && this.allFish().length < MAX_FISH) {
+        this.breedMateSaid = true;
+        this.setHint("Cần một trống và một mái cùng loài để có bé", 3.4);
+        const lone = [...groups.values()].find((parents) => parents.length >= 2)?.[0];
+        this.sayFrom(lone || this.fish, DIALOGUE.needMate, {
+          category: "needMate",
+          categoryCooldown: 30,
+        });
+      }
+      return;
+    }
+    this.breedMateSaid = false;
+    if (this.allFish().length >= MAX_FISH) return;
 
     this.maybeShowBreedTip();
     if (this.breedTipQuiet > 0) {
@@ -1482,7 +1632,9 @@ export class Game {
       if (!quiet && !this.breedHomeSaid) {
         this.breedHomeSaid = true;
         this.setHint("Đặt thêm đồ lên cát để bố mẹ có nhà nhé", 3.2);
-        const parent = [...groups.values()].find((parents) => parents.length >= 2)?.[0];
+        const parent = [...groups.values()]
+          .map((parents) => this.breedPairOf(parents))
+          .find(Boolean)?.male;
         this.sayFrom(parent || this.fish, DIALOGUE.needHome, {
           category: "needHome",
           categoryCooldown: 20,
@@ -1504,7 +1656,8 @@ export class Game {
     const now = Date.now();
     const breedAt = this.state.breedAt || {};
     for (const [speciesId, parents] of groups) {
-      if (parents.length < 2) continue;
+      const pair = this.breedPairOf(parents);
+      if (!pair) continue;
       if (this.allFish().length >= MAX_FISH) return;
       const last = Number(breedAt[speciesId]) || 0;
       if (last && now - last < BREED_COOLDOWN_SEC * 1000) continue;
@@ -1515,14 +1668,14 @@ export class Game {
           this.nestSaid[speciesId] = true;
           const mins = Math.max(1, Math.ceil((delay - this.pairWait[speciesId]) / 60));
           this.setHint(`Bố mẹ đang ở bên nhau… ${formatWaitMins(mins)} nữa`, 3.2);
-          this.sayFrom(parents[0], DIALOGUE.nesting, {
+          this.sayFrom(pair.male, DIALOGUE.nesting, {
             category: "nesting",
             categoryCooldown: 30,
           });
         }
         continue;
       }
-      this.spawnBrood(speciesId, parents);
+      this.spawnBrood(speciesId, [pair.male, pair.female]);
     }
   }
 
@@ -1535,7 +1688,7 @@ export class Game {
     let pairOk = false;
     let pairName = "";
     for (const [speciesId, parents] of groups) {
-      if (parents.length >= 2) {
+      if (this.breedPairOf(parents)) {
         pairOk = true;
         pairName = getSpecies(speciesId)?.name || "cùng loài";
         break;
@@ -1550,8 +1703,8 @@ export class Game {
       {
         ok: pairOk,
         text: pairOk
-          ? `Có hai cá ${pairName} trưởng thành`
-          : "Cần hai cá trưởng thành cùng loài",
+          ? `Có một trống và một mái ${pairName} trưởng thành`
+          : "Cần một trống và một mái trưởng thành cùng loài",
       },
       {
         ok: homeOk,
@@ -1581,7 +1734,7 @@ export class Game {
       let cooling = false;
       let mins = 0;
       for (const [speciesId, parents] of groups) {
-        if (parents.length < 2) continue;
+        if (!this.breedPairOf(parents)) continue;
         const last = Number(breedAt[speciesId]) || 0;
         if (last && now - last < BREED_COOLDOWN_SEC * 1000) {
           cooling = true;
@@ -1620,6 +1773,7 @@ export class Game {
     const count = Math.min(BROOD_SIZE, room);
     if (count <= 0) return;
 
+    // parents = [trống, mái]
     const a = parents[0];
     const b = parents[1] || parents[0];
     const cx = (a.x + b.x) / 2;
@@ -1644,7 +1798,13 @@ export class Game {
         species: speciesId,
         color: colors[Math.floor(Math.random() * colors.length)] || colors[0],
         size: BABY_START_SIZE,
+        sex: randomSex(),
+        // Thừa hưởng nét của bố mẹ, thêm biến dị nhẹ
+        look: mixLook(a.look, b.look),
       };
+      // Cá con có thể thừa hưởng tính cách của bố mẹ
+      const heir = parents[Math.floor(Math.random() * parents.length)]?.brain?.p.id;
+      if (heir && Math.random() < 0.6) record.personality = heir;
       born.push(record);
       const fish = this.spawnCompanion(record, {
         x: cx + (Math.random() - 0.5) * 36,
@@ -1798,7 +1958,8 @@ export class Game {
     ctx.textBaseline = "top";
     for (const fish of fishes) {
       if (!showAll && fish !== focus) continue;
-      const name = fish.state.name;
+      const icon = fish.brain?.p.icon;
+      const name = icon ? `${fish.state.name} ${icon}` : fish.state.name;
       const mul = fish.scaleMul ?? 1;
       const y = Math.min(h - 18, fish.y + 16 + 26 * mul);
       const x = Math.max(28, Math.min(w - 28, fish.x));
@@ -1845,6 +2006,12 @@ function companionView(tank, record) {
     },
     get color() {
       return record.color;
+    },
+    get look() {
+      return record.look;
+    },
+    get sex() {
+      return record.sex;
     },
     get hunger() {
       return tank.hunger;

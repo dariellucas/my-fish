@@ -33,11 +33,17 @@
         </div>
 
         <div class="field">
+          <span>Giới tính</span>
+          <div id="sex-picks" class="chip-row"></div>
+        </div>
+
+        <div class="field">
           <span>Màu sắc</span>
           <div id="color-picks" class="color-row"></div>
         </div>
 
         <canvas id="preview-canvas" width="280" height="160" aria-hidden="true"></canvas>
+        <button id="btn-reroll-look" class="btn ghost" type="button">🎲 Đổi gương mặt</button>
 
         <button id="btn-create" class="btn primary" type="button">Bắt đầu nuôi</button>
       </div>
@@ -215,10 +221,11 @@
             <p class="breed-guide-title">Muốn có cá con?</p>
             <ul id="breed-checklist" class="breed-checklist"></ul>
             <p class="breed-guide-note">
-              Mua để chọn loài và màu. Cá con sinh trong bể không tốn xu nếu chăm tốt.
+              Mua để chọn loài, giới tính và màu. Cần một trống và một mái cùng loài. Cá con sinh trong bể không tốn xu nếu chăm tốt.
             </p>
           </div>
           <canvas id="fish-shop-preview" width="320" height="96" aria-hidden="true"></canvas>
+          <button id="btn-shop-reroll-look" class="btn ghost dark" type="button">🎲 Đổi gương mặt</button>
           <label class="field">
             <span>Tên cá mới</span>
             <input id="fish-shop-name" type="text" maxlength="16" placeholder="Ví dụ: Nemo" autocomplete="off" />
@@ -226,6 +233,10 @@
           <div class="field">
             <span>Loại cá</span>
             <div id="fish-shop-species" class="chip-row"></div>
+          </div>
+          <div class="field">
+            <span>Giới tính</span>
+            <div id="fish-shop-sex" class="chip-row"></div>
           </div>
           <div class="field">
             <span>Màu sắc</span>

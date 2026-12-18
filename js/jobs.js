@@ -1371,22 +1371,14 @@ export function getAvailableJobs(completedIds = []) {
   return activePool.filter((j) => !done.has(j.id));
 }
 
-const SEA_WORDS = /cá(?!\p{L})|biển|bể|sóng|thủy|đại dương|san hô|rong|nước(?!\p{L})/iu;
-
-/** Câu về cá / biển lên trước, rồi đố vui, rồi các bài còn lại. */
-export function sortJobsForKids(jobs) {
-  const rank = (job) => {
-    const text = `${job.title || ""} ${job.story || ""} ${job.prompt || ""}`;
-    const sea = SEA_WORDS.test(text);
-    if (job.type === "quiz" && sea) return 0;
-    if (sea) return 1;
-    if (job.type === "quiz") return 2;
-    return 3;
-  };
-  return jobs
-    .map((job, index) => ({ job, index }))
-    .sort((a, b) => rank(a.job) - rank(b.job) || a.index - b.index)
-    .map((row) => row.job);
+/** Xáo trộn ngẫu nhiên (Fisher–Yates), không làm đổi mảng gốc. */
+export function shuffleJobs(jobs) {
+  const out = jobs.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 export function allJobs() {

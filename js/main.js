@@ -15,8 +15,12 @@ import {
   BREED_HUNGER_MIN,
   BREED_CLEAN_MIN,
   pickResetChallenge,
+  SEX,
+  SEX_LABELS,
+  SEX_SYMBOLS,
 } from "./config.js";
 import { loadState, saveState, clearState } from "./storage.js";
+import { makeLook } from "./look.js";
 import { Game } from "./game.js";
 import {
   getAvailableJobs,
@@ -25,7 +29,7 @@ import {
   normalizeAnswer,
   TYPE_LABELS,
   setJobPool,
-  sortJobsForKids,
+  shuffleJobs,
 } from "./jobs.js";
 import { ensureJobsLoaded, getJobPool } from "./jobs-remote.js";
 import { paintDecorationThumb, preloadDecorationSprites } from "./decorations.js";
@@ -34,6 +38,7 @@ import { bindSoundButtons, playSfx } from "./audio.js";
 import {
   buildSpeciesPicks,
   buildColorPicks,
+  buildSexPicks,
   refreshMeters,
   syncFeedLabel,
   showScreen,
@@ -45,11 +50,15 @@ const draft = {
   name: "",
   species: SPECIES[0].id,
   color: COLORS[0],
+  sex: SEX.female,
+  look: makeLook(),
 };
 
 const shopDraft = {
   species: SPECIES[1]?.id || SPECIES[0].id,
   color: COLORS[2] || COLORS[0],
+  sex: SEX.male,
+  look: makeLook(),
 };
 let releaseArmedId = null;
 
@@ -90,6 +99,10 @@ function initSetup() {
       draft.species = id;
       redrawPicks();
     });
+    buildSexPicks(document.getElementById("sex-picks"), draft.sex, (sex) => {
+      draft.sex = sex;
+      redrawPicks();
+    });
     buildColorPicks(document.getElementById("color-picks"), draft.color, (c) => {
       draft.color = c;
       redrawPicks();
@@ -106,6 +119,11 @@ function initSetup() {
       draft.name = nameInput.value.trim();
     });
 
+    document.getElementById("btn-reroll-look").addEventListener("click", () => {
+      draft.look = makeLook();
+      playSfx("bubble");
+    });
+
     document.getElementById("btn-create").addEventListener("click", () => {
       const name = nameInput.value.trim();
       if (!name) {
@@ -118,6 +136,8 @@ function initSetup() {
         name,
         species: draft.species,
         color: draft.color,
+        sex: draft.sex,
+        look: draft.look,
         inventory: {},
         placedDecor: [],
         companions: [],
@@ -302,6 +322,16 @@ function wirePlayControls(state) {
         game.pointerDown(p.x, p.y);
         return;
       }
+      // Cá đang đứng im hỏi bài: bấm vào cá / bong bóng để trả lời
+      const askedJob = game.tryAnswerAsk(p.x, p.y);
+      if (askedJob) {
+        if (e.cancelable) e.preventDefault();
+        lastAskOpenAt = performance.now();
+        openAskedJob(game.state, askedJob);
+        return;
+      }
+      // pointerdown và touchstart cùng bắn: bỏ lần thứ hai sau khi vừa mở câu hỏi
+      if (performance.now() - lastAskOpenAt < 600) return;
       // Touch / kéo trên bể: cá chạy theo như hover
       game.setHover(p.x, p.y, true);
     };
@@ -427,6 +457,10 @@ function wirePlayControls(state) {
       openWorkBoard(game.state);
     };
     document.getElementById("btn-buy-fish-confirm").onclick = () => confirmBuyFish();
+    document.getElementById("btn-shop-reroll-look").onclick = () => {
+      shopDraft.look = makeLook();
+      playSfx("bubble");
+    };
     document.getElementById("btn-close-filter").onclick = () => closeFilterShop();
     document.getElementById("btn-filter-earn").onclick = () => {
       if (!game) return;
@@ -472,6 +506,9 @@ function openCustomize(state) {
   stopSkinPreview = startPreviewLoop("skin-preview-canvas", () => ({
     species: state.species,
     color: state.color,
+    look: state.look,
+    sex: state.sex,
+    personality: state.personality,
     growth: state.growth ?? 0.75,
     hunger: Math.max(55, state.hunger ?? 80),
     mood: Math.max(55, state.mood ?? 80),
@@ -573,6 +610,8 @@ function performHardReset() {
   draft.name = "";
   draft.species = SPECIES[0].id;
   draft.color = COLORS[0];
+  draft.sex = SEX.female;
+  draft.look = makeLook();
 
   resetPlayBallButton();
   playSfx("happy");
@@ -843,6 +882,8 @@ function openFishShop(state) {
   stopFishShopPreview = startPreviewLoop("fish-shop-preview", () => ({
     species: shopDraft.species,
     color: shopDraft.color,
+    sex: shopDraft.sex,
+    look: shopDraft.look,
     growth: Math.min(0.85, state.growth ?? 0.7),
     hunger: 88,
     mood: 82,
@@ -1021,6 +1062,10 @@ function renderFishShop(state) {
     speciesBox.appendChild(chip);
   }
 
+  buildSexPicks(document.getElementById("fish-shop-sex"), shopDraft.sex, (sex) => {
+    shopDraft.sex = sex;
+    renderFishShop(game?.state || state);
+  });
   buildColorPicks(document.getElementById("fish-shop-colors"), shopDraft.color, (c) => {
     shopDraft.color = c;
     renderFishShop(game?.state || state);
@@ -1044,19 +1089,21 @@ function renderBreedGuide(state) {
 /** Checklist khi chưa có Game instance (hiếm). */
 function breedChecklistFromState(state) {
   const rows = [
-    { species: state.species, size: 1 },
+    { species: state.species, sex: state.sex, size: 1 },
     ...(state.companions || []),
   ];
   const adults = new Map();
   for (const row of rows) {
     const size = row.size == null ? 1 : Number(row.size);
     if (!(size >= 1)) continue;
-    adults.set(row.species, (adults.get(row.species) || 0) + 1);
+    const seen = adults.get(row.species) || new Set();
+    seen.add(row.sex);
+    adults.set(row.species, seen);
   }
   let pairOk = false;
   let pairName = "";
-  for (const [id, n] of adults) {
-    if (n >= 2) {
+  for (const [id, sexes] of adults) {
+    if (sexes.has(SEX.male) && sexes.has(SEX.female)) {
       pairOk = true;
       pairName = getSpecies(id)?.name || "cùng loài";
       break;
@@ -1070,8 +1117,8 @@ function breedChecklistFromState(state) {
     {
       ok: pairOk,
       text: pairOk
-        ? `Có hai cá ${pairName} trưởng thành`
-        : "Cần hai cá trưởng thành cùng loài",
+        ? `Có một trống và một mái ${pairName} trưởng thành`
+        : "Cần một trống và một mái trưởng thành cùng loài",
     },
     {
       ok: homeOk,
@@ -1085,7 +1132,8 @@ function breedChecklistFromState(state) {
 }
 
 function rosterMeta(row, spec) {
-  const kind = spec?.name || "Cá";
+  const sexTag = SEX_SYMBOLS[row.sex] ? ` ${SEX_SYMBOLS[row.sex]} ${SEX_LABELS[row.sex]}` : "";
+  const kind = `${spec?.name || "Cá"}${sexTag}`;
   if (row.primary) return `${kind} · bạn đầu tiên`;
   if (typeof row.size === "number" && row.size < 1) {
     return `${kind} · đang lớn ${Math.round(row.size * 100)}%`;
@@ -1097,7 +1145,13 @@ function renderFishRoster(state) {
   const list = document.getElementById("fish-roster");
   list.innerHTML = "";
   const rows = [
-    { name: state.name, species: state.species, color: state.color, primary: true },
+    {
+      name: state.name,
+      species: state.species,
+      color: state.color,
+      sex: state.sex,
+      primary: true,
+    },
     ...(state.companions || []),
   ];
   for (const row of rows) {
@@ -1198,11 +1252,14 @@ function confirmBuyFish() {
     name,
     species: shopDraft.species,
     color: shopDraft.color,
+    sex: shopDraft.sex,
+    look: shopDraft.look,
   });
   if (!bought) {
     renderFishShop(game.state);
     return;
   }
+  shopDraft.look = makeLook();
   input.value = "";
   syncIdentity(game.state);
   metersFromGame(game.state);
@@ -1214,6 +1271,16 @@ function openWorkBoard(state) {
   setUiPaused(true);
   game?.noteCoach("work");
   showWorkBoard(state);
+}
+
+let lastAskOpenAt = 0;
+
+/** Cá hỏi bài: mở thẳng câu đó, trả lời đúng cũng nhận xu như "Đi làm". */
+function openAskedJob(state, job) {
+  document.getElementById("work-modal").classList.remove("hidden");
+  setUiPaused(true);
+  game?.noteCoach("work");
+  openJobPlay(state, job);
 }
 
 function closeWorkModal() {
@@ -1247,7 +1314,7 @@ function renderJobList(state) {
     saveState(state);
     available = allJobs();
   }
-  available = sortJobsForKids(available);
+  available = shuffleJobs(available);
 
   for (const job of available) {
     const item = document.createElement("article");
