@@ -6,6 +6,8 @@ import {
   DECORATIONS,
   MAX_PLACED_DECOR,
   MAX_FISH,
+  GEAR_ITEMS,
+  MAX_LOOSE_GEAR,
   BABY_START_SIZE,
   BREED_DELAY_SEC,
   SEX,
@@ -15,6 +17,7 @@ import { isPersonality } from "./brain.js";
 import { sanitizeLook } from "./look.js";
 
 const DECOR_IDS = new Set(DECORATIONS.map((d) => d.id));
+const GEAR_BY_ID = new Map(GEAR_ITEMS.map((g) => [g.id, g]));
 
 export function loadState() {
   try {
@@ -44,6 +47,9 @@ export function loadState() {
       completedJobs: Array.isArray(data.completedJobs) ? data.completedJobs : [],
       inventory: sanitizeInventory(data.inventory),
       placedDecor: sanitizePlacedDecor(data.placedDecor),
+      gear: sanitizeGear(data.gear),
+      gearInventory: sanitizeGearInventory(data.gearInventory),
+      looseGear: sanitizeLooseGear(data.looseGear),
       companions,
       breedAt: sanitizeBreedAt(data.breedAt),
       pairWait: sanitizePairWait(data.pairWait),
@@ -102,6 +108,8 @@ function sanitizeCompanions(raw) {
     };
     if (isPersonality(item.personality)) row.personality = item.personality;
     if (isSex(item.sex)) row.sex = item.sex;
+    const gear = sanitizeGear(item.gear);
+    if (Object.keys(gear).length) row.gear = gear;
     const look = sanitizeLook(item.look);
     if (look) row.look = look;
     if (typeof item.friendId === "string" && item.friendId) {
@@ -176,6 +184,47 @@ function sanitizePlacedDecor(raw) {
       yNorm: clamp(Number(item.yNorm) || 0.88, 0.55, 0.96),
     });
     if (out.length >= MAX_PLACED_DECOR) break;
+  }
+  return out;
+}
+
+/** { slot: gearId }, chỉ giữ món có thật và đúng chỗ đeo. */
+export function sanitizeGear(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [slot, id] of Object.entries(raw)) {
+    const def = GEAR_BY_ID.get(id);
+    if (def && def.slot === slot) out[slot] = id;
+  }
+  return out;
+}
+
+function sanitizeGearInventory(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out = {};
+  for (const [id, count] of Object.entries(raw)) {
+    if (!GEAR_BY_ID.has(id)) continue;
+    const n = Math.floor(Number(count));
+    if (n > 0) out[id] = n;
+  }
+  return out;
+}
+
+function sanitizeLooseGear(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    if (!GEAR_BY_ID.has(item.itemId)) continue;
+    const uid = String(item.uid || "");
+    if (!uid) continue;
+    out.push({
+      uid,
+      itemId: item.itemId,
+      xNorm: clamp(Number(item.xNorm) || 0.5, 0.03, 0.97),
+      yNorm: clamp(Number(item.yNorm) || 0.5, 0.05, 0.95),
+    });
+    if (out.length >= MAX_LOOSE_GEAR) break;
   }
   return out;
 }

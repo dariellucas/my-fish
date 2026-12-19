@@ -1,7 +1,7 @@
 # My Fish — Gameplay
 
 > Cập nhật khi đổi cơ chế chơi, loài cá, hoặc hành vi.  
-> Lần rà soát gần nhất: 2026-12-18 (giới tính trống/mái và điều kiện đẻ)
+> Lần rà soát gần nhất: 2026-12-19 (trang bị cho cá)
 
 ## Tóm tắt
 
@@ -20,9 +20,10 @@
 6. **Hover chơi** — di chuột (hoặc chạm) trên bể → cá chạy theo, tăng cảm xúc
 7. **Đi làm** — chọn job freelancer, làm đúng mới nhận xu
 8. **Vẻ ngoài** — đổi chủng bất cứ lúc nào
-9. **Mua cá** — mua thêm bạn; trong danh sách **Cá trong bể** có thể đổi tên từng con (Lưu / Enter)
-10. **Chơi lại từ đầu** — trong Vẻ ngoài; phải giải đúng một phép tính hoặc dịch Anh→Việt (`RESET_CHALLENGES`) rồi mới xóa save và về màn tạo cá
-11. **Tiếng** — nút 🔊 trên thanh trên (và lúc tạo cá). Nhạc nền pentatonic nhẹ cùng tiếng đớp, ném bóng, xu, và trả lời sai. Tắt/bật được nhớ ở `localStorage` (`my-fish-audio-v1`). Nhạc bắt đầu sau lần chạm đầu tiên.
+9. **Trang bị** — mua mũ, kính, tóc giả, áo, tạ, sách rồi thả vào bể; cá bơi tới nhặt và tự đeo (xem [Trang bị](#trang-bị))
+10. **Mua cá** — mua thêm bạn; trong danh sách **Cá trong bể** có thể đổi tên từng con (Lưu / Enter)
+11. **Chơi lại từ đầu** — trong Vẻ ngoài; phải giải đúng một phép tính hoặc dịch Anh→Việt (`RESET_CHALLENGES`) rồi mới xóa save và về màn tạo cá
+12. **Tiếng** — nút 🔊 trên thanh trên (và lúc tạo cá). Nhạc nền pentatonic nhẹ cùng tiếng đớp, ném bóng, xu, và trả lời sai. Tắt/bật được nhớ ở `localStorage` (`my-fish-audio-v1`). Nhạc bắt đầu sau lần chạm đầu tiên.
 
 ## Loài cá
 
@@ -68,6 +69,9 @@ Màu: ô chọn màu đã ẩn (`hidden` trong `index.html`). `COLORS` và field
 | `breedAt` | Lần đẻ gần nhất theo loài | Timestamp giờ thật. Tắt game không nở thêm cá |
 | `pairWait` | Giây đã chờ đẻ theo loài | Chỉ tăng khi game đang mở và đủ điều kiện. Tải lại trang không mất |
 | `breedTipSeen` | Đã hiện tip cách có cá con | `false` lúc tạo cá mới. Save cũ thiếu field = đã xem |
+| `gear` | Món cá chính đang đeo `{ chỗ: id món }` (cá mua / cá con: `companions[].gear`) | Mỗi chỗ một món. Save cũ thiếu field = không đeo gì |
+| `gearInventory` | Trang bị trong kho `{ id món: số lượng }` | |
+| `looseGear` | Món đang chìm / nằm trong bể chờ cá nhặt `{ uid, itemId, xNorm, yNorm }` | Tối đa `MAX_LOOSE_GEAR` (6). Tải lại trang thì món vẫn ở đó |
 
 ## Cảm xúc (vui → bình thường → buồn)
 
@@ -157,9 +161,31 @@ Chỉ chạy khi **game đang mở**. Tắt máy không nở cá và không làm
 - Mỗi lần **1 con** (`BROOD_SIZE`), cắt nếu bể đã đủ `MAX_FISH` (11). Field `color` lấy từ bố hoặc mẹ (hình vẫn theo loài)
 - Bé bắt đầu ở `size` **0.1**. Lớn `BABY_GROW_PER_SEC` **0.0002** mỗi giây đang mở: lên 0.5 (tự bơi, không bám bố mẹ) khoảng **33 phút**, lên 1.0 (trưởng thành) khoảng **75 phút**
 
+## Trang bị
+
+18 món, 6 chỗ đeo (`GEAR_SLOTS`, `GEAR_ITEMS` trong [`js/config.js`](../js/config.js)), ảnh PNG ở `assets/gear/`:
+
+| Chỗ | Món |
+|-----|-----|
+| Mũ (`hat`) | Mũ rơm, Mũ hải tặc, Vương miện |
+| Kính (`glasses`) | Kính sao, Kính tròn, Kính một mắt |
+| Tóc giả (`wig`) | Tóc bồng, Tóc hai bím, Tóc cầu vồng |
+| Áo (`shirt`) | Áo thủy thủ, Áo hoa, Áo choàng vua |
+| Tạ gym (`gym`) | Tạ ấm, Tạ tay, Tạ đòn |
+| Sách (`book`) | Sách biển, Sách khoa học, Sách phép thuật |
+
+1. Nút **Trang bị** (header) mở modal 3 tab: **Cửa hàng** (mua bằng xu), **Kho**, **Cá đang đeo**
+2. Trong Kho bấm **Thả vào bể** → chế độ thả: thanh dưới có các món trong kho và nút **Xong**. Chạm lên bể để thả món đang chọn (tối đa 6 món cùng lúc trong bể). Món chìm chậm rồi nằm trên cát
+3. Cá lớn rảnh bơi tới nhặt. Mỗi món giao cho một cá; ưu tiên cá **chưa đeo** gì ở chỗ đó, rồi mới tới cá gần nhất. Cá đã đeo đúng món đó thì không nhặt lại. Cá con còn bám bố mẹ, cá đang hỏi bài, cá đang nhặt bóng không nhặt; đang cho ăn thì cá ăn trước
+4. Nhặt được: cá đeo ngay, vui (+5 mood, `GEAR_MOOD_BOOST`), nói một câu (`DIALOGUE.gearOn` / `gearSlot` / `gearSwap`). Chỗ đó đã có món thì **món cũ về kho**
+5. Tab **Cá đang đeo**: chạm vào món để tháo về kho
+6. Thả cá về biển: đồ cá đó đang đeo về kho
+
+Đồ vẽ theo thân cá: áo ôm thân, tóc trên đỉnh đầu, mũ trên tóc, kính khớp vào mắt, tạ dưới bụng (nhấc lên xuống), sách trước miệng. Mọi món (kể cả sách và tạ) lật theo hướng bơi và nghiêng theo cá.
+
 ## Thả về biển
 
-Trong **Mua cá**, mỗi con mua thêm hoặc cá con có nút **Thả về biển**. Bấm lần nữa (“Bơi đi nhé?”) thì con đó bơi ra mép bể và rời đi. **Không cộng xu.** Cá tạo lúc đầu không thả được. Bể đầy 11 con thì thả bớt để mua loài mình muốn.
+Trong **Mua cá**, mỗi con mua thêm hoặc cá con có nút **Thả về biển**. Bấm lần nữa (“Bơi đi nhé?”) thì con đó bơi ra mép bể và rời đi. **Không cộng xu.** Đồ con đó đang đeo về kho trang bị. Cá tạo lúc đầu không thả được. Bể đầy 11 con thì thả bớt để mua loài mình muốn.
 
 ## Cá mới
 
@@ -175,7 +201,7 @@ Nguồn: [`js/ball.js`](../js/ball.js).
 
 ## Cá hỏi bài
 
-Khi bể yên (không chơi bóng, sắp đồ, cho ăn, không mở modal, không có câu thoại nào đang hiện), sau một khoảng ngẫu nhiên ([`ASK_FISH`](../js/config.js)) một chú cá lớn đứng im và hiện bong bóng câu hỏi lấy từ kho câu hỏi (ưu tiên câu chưa làm). Bấm vào cá hoặc bong bóng thì mở thẳng câu đó trong modal Đi làm, đúng thì nhận xu như bình thường. Không ai bấm sau `ttl` giây, hoặc bắt đầu cho ăn / chơi bóng / mở modal, thì cá bơi lại. Cá con (`dependent`) không hỏi.
+Khi bể yên (không chơi bóng, sắp đồ, thả trang bị, cho ăn, không còn món trang bị nào chờ nhặt, không mở modal, không có câu thoại nào đang hiện), sau một khoảng ngẫu nhiên ([`ASK_FISH`](../js/config.js)) một chú cá lớn đứng im và hiện bong bóng câu hỏi lấy từ kho câu hỏi (ưu tiên câu chưa làm). Bấm vào cá hoặc bong bóng thì mở thẳng câu đó trong modal Đi làm, đúng thì nhận xu như bình thường. Không ai bấm sau `ttl` giây, hoặc bắt đầu cho ăn / chơi bóng / mở modal, thì cá bơi lại. Cá con (`dependent`) không hỏi.
 
 Nguồn: [`js/ask.js`](../js/ask.js), `Game.updateAsk` / `Game.tryAnswerAsk`, `Fish.askHold`.
 
@@ -189,5 +215,6 @@ Bubble canvas neo trên cá; câu theo ngữ cảnh trong `DIALOGUE` ([`js/confi
 - Nước bẩn / bông lọc hết / vừa lắp máy / vừa thay bông / hắt xì
 - Bố mẹ đang chờ đẻ / chưa có nhà / vừa có một cá con
 - Một con vừa bơi ra biển
+- Vừa nhặt và đeo trang bị / đổi đồ mới
 
 Hint đáy màn hình dùng cho **hướng dẫn UI** (vd. “Kéo bóng rồi thả…”) và cho lúc bố mẹ chờ đẻ, tip lần đầu về đẻ, bể chưa có nhà, hoặc chưa đủ no / nước chưa đủ trong.

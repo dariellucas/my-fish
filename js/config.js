@@ -112,6 +112,12 @@ export const DEFAULT_STATE = {
   inventory: {},
   /** { uid, typeId, xNorm, yNorm } đồ đã đặt trên bể */
   placedDecor: [],
+  /** Cá chính đang đeo: { [slot]: gearId } */
+  gear: {},
+  /** { [gearId]: count } trang bị trong kho */
+  gearInventory: {},
+  /** { uid, itemId, xNorm, yNorm } trang bị đang chìm / nằm trong bể chờ cá nhặt */
+  looseGear: [],
   /** Timestamp lần chơi bóng gần nhất (Date.now) */
   lastPlayAt: 0,
   createdAt: 0,
@@ -502,6 +508,63 @@ export const DECORATIONS = [
 /** Số đồ trang trí tối đa trên bể */
 export const MAX_PLACED_DECOR = 15;
 
+/**
+ * Chỗ đeo trang bị trên cá, theo thứ tự vẽ (áo dưới cùng, sách trên cùng).
+ * Mỗi cá đeo tối đa một món mỗi chỗ.
+ */
+export const GEAR_SLOTS = [
+  { id: "shirt", name: "Áo" },
+  { id: "wig", name: "Tóc giả" },
+  { id: "hat", name: "Mũ" },
+  { id: "glasses", name: "Kính" },
+  { id: "gym", name: "Tạ gym" },
+  { id: "book", name: "Sách" },
+];
+
+/** Thứ tự hiện trong cửa hàng / kho */
+export const GEAR_SHOP_ORDER = ["hat", "glasses", "wig", "shirt", "gym", "book"];
+
+/**
+ * Trang bị cho cá (ảnh cắt bằng tools/cut-gear-sprites.py).
+ * w: độ rộng khi đeo, tính theo bodyW của cá.
+ */
+export const GEAR_ITEMS = [
+  { id: "hat-straw", name: "Mũ rơm", slot: "hat", price: 25, src: "assets/gear/hat-straw.png", w: 0.78 },
+  { id: "hat-pirate", name: "Mũ hải tặc", slot: "hat", price: 35, src: "assets/gear/hat-pirate.png", w: 0.76 },
+  { id: "hat-crown", name: "Vương miện", slot: "hat", price: 60, src: "assets/gear/hat-crown.png", w: 0.44 },
+  // lens: tâm tròng [x, y] theo phần của ảnh gốc (từ trái sang phải: tròng xa, tròng gần); kính lật ngang để càng kính hướng ra sau đầu
+  { id: "glasses-star", name: "Kính sao", slot: "glasses", price: 20, src: "assets/gear/glasses-star.png", w: 0.56, lens: [[0.175, 0.43], [0.513, 0.5]], lensR: 0.14 },
+  { id: "glasses-round", name: "Kính tròn", slot: "glasses", price: 22, src: "assets/gear/glasses-round.png", w: 0.54, lens: [[0.17, 0.44], [0.495, 0.495]], lensR: 0.15 },
+  { id: "glasses-monocle", name: "Kính một mắt", slot: "glasses", price: 30, src: "assets/gear/glasses-monocle.png", w: 0.24, lens: [[0.344, 0.36]], lensR: 0.28 },
+  { id: "wig-pomp", name: "Tóc bồng", slot: "wig", price: 28, src: "assets/gear/wig-pomp.png", w: 0.6 },
+  { id: "wig-pigtails", name: "Tóc hai bím", slot: "wig", price: 28, src: "assets/gear/wig-pigtails.png", w: 0.84 },
+  { id: "wig-clown", name: "Tóc cầu vồng", slot: "wig", price: 32, src: "assets/gear/wig-clown.png", w: 0.66 },
+  { id: "shirt-sailor", name: "Áo thủy thủ", slot: "shirt", price: 30, src: "assets/gear/shirt-sailor.png", w: 0.78 },
+  { id: "shirt-hawaii", name: "Áo hoa", slot: "shirt", price: 30, src: "assets/gear/shirt-hawaii.png", w: 0.74 },
+  { id: "shirt-royal", name: "Áo choàng vua", slot: "shirt", price: 55, src: "assets/gear/shirt-royal.png", w: 0.86 },
+  { id: "gym-kettle", name: "Tạ ấm", slot: "gym", price: 20, src: "assets/gear/gym-kettle.png", w: 0.26 },
+  { id: "gym-dumbbell", name: "Tạ tay", slot: "gym", price: 24, src: "assets/gear/gym-dumbbell.png", w: 0.48 },
+  { id: "gym-barbell", name: "Tạ đòn", slot: "gym", price: 35, src: "assets/gear/gym-barbell.png", w: 0.7 },
+  { id: "book-ocean", name: "Sách biển", slot: "book", price: 18, src: "assets/gear/book-ocean.png", w: 0.4 },
+  { id: "book-science", name: "Sách khoa học", slot: "book", price: 22, src: "assets/gear/book-science.png", w: 0.4 },
+  { id: "book-magic", name: "Sách phép thuật", slot: "book", price: 40, src: "assets/gear/book-magic.png", w: 0.4 },
+];
+
+/** Số món trang bị tối đa đang chìm / nằm trong bể chờ cá nhặt */
+export const MAX_LOOSE_GEAR = 6;
+/** Mood cộng thêm khi cá đeo món mới */
+export const GEAR_MOOD_BOOST = 5;
+
+/** @returns {typeof GEAR_ITEMS[number] | undefined} */
+export function getGearItem(id) {
+  return GEAR_ITEMS.find((g) => g.id === id);
+}
+
+/** @returns {typeof GEAR_SLOTS[number] | undefined} */
+export function getGearSlot(id) {
+  return GEAR_SLOTS.find((s) => s.id === id);
+}
+
 /** Hunger drain per second while app open (~4x chậm hơn trước → cá no lâu hơn) */
 export const HUNGER_DRAIN = 0.08;
 /**
@@ -643,6 +706,16 @@ export const DIALOGUE = {
   padSpent: ["Miếng lọc bẩn rồi!", "Máy ngừng lọc...", "Thay miếng lọc đi!"],
   filterOn: ["Máy lọc chạy rồi~", "Nước sắp trong!", "Sạch sẽ nào~"],
   padFresh: ["Miếng lọc mới rồi!", "Lọc tiếp nào~", "Thơm nước quá!"],
+  gearOn: ["Đẹp không?", "Của mình nè!", "Xinh quá đi~", "Hợp với mình ghê!"],
+  gearSwap: ["Đổi đồ mới!", "Thay đồ nào~", "Cái này đẹp hơn!"],
+  gearSlot: {
+    hat: ["Mũ đẹp quá!", "Đội mũ nè~"],
+    glasses: ["Nhìn rõ quá!", "Kính ngầu chưa?"],
+    wig: ["Tóc mới nè!", "Kiểu tóc xinh ghê~"],
+    shirt: ["Áo mới nè!", "Mặc áo đẹp nè~"],
+    gym: ["Khỏe quá!", "Tập tạ nào!", "Cơ bắp nè!"],
+    book: ["Đọc sách nè!", "Học giỏi nha~", "Sách hay quá!"],
+  },
 };
 
 /**

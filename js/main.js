@@ -18,7 +18,13 @@ import {
   SEX,
   SEX_LABELS,
   SEX_SYMBOLS,
+  GEAR_ITEMS,
+  GEAR_SLOTS,
+  GEAR_SHOP_ORDER,
+  getGearItem,
+  getGearSlot,
 } from "./config.js";
+import { paintGearThumb, preloadGearSprites } from "./gear.js";
 import { loadState, saveState, clearState } from "./storage.js";
 import { makeLook } from "./look.js";
 import { Game } from "./game.js";
@@ -140,6 +146,9 @@ function initSetup() {
         look: draft.look,
         inventory: {},
         placedDecor: [],
+        gear: {},
+        gearInventory: {},
+        looseGear: [],
         companions: [],
         breedAt: {},
         pairWait: {},
@@ -189,6 +198,9 @@ function startPlay(state) {
   const canvas = document.getElementById("game-canvas");
   if (game) game.stop();
   game = new Game(canvas, state, (s) => metersFromGame(s));
+  game.onGearChange = () => {
+    if (game?.gearDropMode) refreshGearToolbar(game.state);
+  };
   game.fish.x = 0;
   game.fish.y = 0;
   game.start();
@@ -244,6 +256,7 @@ function wirePlayControls(state) {
     } else {
       closeWorkModal();
       closeDecorModal();
+      closeGearModal();
       closeFishShop();
       closeFilterShop();
       exitArrangeMode();
@@ -261,6 +274,7 @@ function wirePlayControls(state) {
     }
     exitArrangeMode();
     closeDecorModal();
+    closeGearModal();
     closeFishShop();
     closeFilterShop();
     openWorkBoard(state);
@@ -275,15 +289,33 @@ function wirePlayControls(state) {
     exitArrangeMode();
     closeCustomize();
     closeWorkModal();
+    closeGearModal();
     closeFishShop();
     closeFilterShop();
     openDecorModal(state);
+  };
+
+  document.getElementById("btn-gear").onclick = () => {
+    if (!game) return;
+    setMoreOpen(false);
+    if (game.playMode) {
+      game.exitPlayMode();
+      resetPlayBallButton();
+    }
+    exitArrangeMode();
+    closeCustomize();
+    closeWorkModal();
+    closeDecorModal();
+    closeFishShop();
+    closeFilterShop();
+    openGearModal(game.state);
   };
 
   btnCustom.onclick = () => {
     setMoreOpen(false);
     exitArrangeMode();
     closeDecorModal();
+    closeGearModal();
     closeFishShop();
     closeFilterShop();
     openCustomize(state);
@@ -317,6 +349,16 @@ function wirePlayControls(state) {
         metersFromGame(game.state);
         return;
       }
+      if (game.gearDropMode) {
+        if (e.cancelable) e.preventDefault();
+        // pointerdown và touchstart cùng bắn cho một lần chạm
+        const now = performance.now();
+        if (now - lastGearDropAt < 350) return;
+        lastGearDropAt = now;
+        game.dropGearAt(p.x, p.y);
+        refreshGearToolbar(game.state);
+        return;
+      }
       if (game.playMode) {
         e.preventDefault();
         game.pointerDown(p.x, p.y);
@@ -346,6 +388,7 @@ function wirePlayControls(state) {
         }
         return;
       }
+      if (game.gearDropMode) return;
       if (game.playMode) {
         if (game.ball.held) {
           e.preventDefault();
@@ -383,6 +426,11 @@ function wirePlayControls(state) {
         refreshDecorToolbar(game.state);
         return;
       }
+      if (game.gearDropMode) {
+        // Đừng nuốt click của nút trên toolbar (mobile)
+        if (onCanvas && e.cancelable) e.preventDefault();
+        return;
+      }
       if (game.playMode) {
         // touchend.preventDefault() hủy sự kiện click. Trên mobile, chạm "Dừng chơi"
         // nổi lên window và bị nuốt — desktop không có touchend nên vẫn bấm được.
@@ -398,7 +446,7 @@ function wirePlayControls(state) {
     };
     const onLeave = () => {
       game?.clearPointer();
-      if (game?.decorateMode) return;
+      if (game?.decorateMode || game?.gearDropMode) return;
       game?.clearHover();
     };
 
@@ -450,6 +498,16 @@ function wirePlayControls(state) {
       closeDecorModal();
       openWorkBoard(game.state);
     };
+    document.getElementById("btn-close-gear").onclick = () => closeGearModal();
+    document.getElementById("gear-tab-shop").onclick = () => showGearTab("shop");
+    document.getElementById("gear-tab-inv").onclick = () => showGearTab("inv");
+    document.getElementById("gear-tab-worn").onclick = () => showGearTab("worn");
+    document.getElementById("btn-gear-earn").onclick = () => {
+      if (!game) return;
+      closeGearModal();
+      openWorkBoard(game.state);
+    };
+    document.getElementById("btn-done-gear").onclick = () => exitArrangeMode();
     document.getElementById("btn-close-fish-shop").onclick = () => closeFishShop();
     document.getElementById("btn-fish-shop-earn").onclick = () => {
       if (!game) return;
@@ -545,6 +603,7 @@ function openResetChallenge() {
   closeCustomize();
   closeWorkModal();
   closeDecorModal();
+  closeGearModal();
   closeFishShop();
   closeFilterShop();
   exitArrangeMode();
@@ -599,6 +658,7 @@ function performHardReset() {
   closeCustomize();
   closeWorkModal();
   closeDecorModal();
+  closeGearModal();
   closeFishShop();
   closeFilterShop();
   exitArrangeMode();
@@ -798,6 +858,7 @@ function syncTankSize() {
 
 function enterArrangeMode(state, placeTypeId = null) {
   if (!game) return;
+  document.getElementById("gear-toolbar").classList.add("hidden");
   document.getElementById("decor-toolbar").classList.remove("hidden");
   document.querySelector("#play .actions")?.classList.add("hidden");
   game.enterDecorateMode(placeTypeId);
@@ -805,12 +866,256 @@ function enterArrangeMode(state, placeTypeId = null) {
   syncTankSize();
 }
 
+/** Thoát mọi chế độ chỉnh trên bể (sắp đặt trang trí, thả trang bị). */
 function exitArrangeMode() {
   const bar = document.getElementById("decor-toolbar");
   if (bar) bar.classList.add("hidden");
+  document.getElementById("gear-toolbar")?.classList.add("hidden");
   document.querySelector("#play .actions")?.classList.remove("hidden");
   if (game?.decorateMode) game.exitDecorateMode();
+  if (game?.gearDropMode) game.exitGearDropMode();
   syncTankSize();
+}
+
+/* ==================== TRANG BỊ ==================== */
+
+let gearTab = "shop";
+let gearHighlight = null;
+
+function openGearModal(state, tab = "shop") {
+  if (!state) return;
+  document.getElementById("gear-modal").classList.remove("hidden");
+  setUiPaused(true);
+  showGearTab(tab);
+}
+
+function closeGearModal() {
+  document.getElementById("gear-modal")?.classList.add("hidden");
+  if (!game?.decorateMode) setUiPaused(false);
+}
+
+function showGearTab(which, highlightId = null) {
+  if (!game) return;
+  gearTab = which;
+  gearHighlight = highlightId;
+  for (const id of ["shop", "inv", "worn"]) {
+    const tab = document.getElementById(`gear-tab-${id}`);
+    const on = id === which;
+    tab.classList.toggle("active", on);
+    tab.setAttribute("aria-selected", on ? "true" : "false");
+  }
+  renderGearModal(game.state);
+}
+
+function renderGearModal(state) {
+  const coinsEl = document.getElementById("gear-coins-line");
+  const blurb = document.getElementById("gear-blurb");
+  const earn = document.getElementById("btn-gear-earn");
+  const list = document.getElementById("gear-list");
+  coinsEl.textContent = `Bạn có ${Math.max(0, Math.floor(state.coins ?? 0))} xu`;
+  const shop = gearTab === "shop";
+  coinsEl.classList.toggle("hidden", !shop);
+  earn.classList.toggle("hidden", !shop);
+  list.innerHTML = "";
+  if (gearTab === "shop") {
+    blurb.textContent = "Mua đồ rồi thả vào bể — cá sẽ bơi tới nhặt và tự đeo.";
+    renderGearShop(state, list);
+  } else if (gearTab === "inv") {
+    blurb.textContent = "Chọn món để thả vào bể. Mỗi cá đeo được một món mỗi loại.";
+    renderGearInventory(state, list);
+  } else {
+    blurb.textContent = "Chạm vào món để tháo về kho.";
+    renderGearWorn(state, list);
+  }
+}
+
+function appendGearThumb(parent, id) {
+  const canvas = document.createElement("canvas");
+  canvas.className = "decor-thumb";
+  canvas.width = 64;
+  canvas.height = 48;
+  canvas.setAttribute("aria-hidden", "true");
+  parent.appendChild(canvas);
+  paintGearThumb(canvas, id);
+}
+
+function gearRow(def, metaText, btnText, onClick, opts = {}) {
+  const item = document.createElement("article");
+  item.className = "job-item decor-row" + (opts.highlight ? " decor-just-bought" : "");
+  appendGearThumb(item, def.id);
+  const main = document.createElement("div");
+  main.className = "job-item-main";
+  const title = document.createElement("h3");
+  title.className = "job-item-title";
+  title.textContent = def.name;
+  const meta = document.createElement("p");
+  meta.className = "job-item-meta";
+  meta.textContent = metaText;
+  main.append(title, meta);
+  if (opts.extra) {
+    const extra = document.createElement("p");
+    extra.className = "decor-item-owned";
+    extra.textContent = opts.extra;
+    main.append(extra);
+  }
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "btn";
+  btn.textContent = btnText;
+  btn.disabled = !!opts.disabled;
+  btn.addEventListener("click", () => {
+    if (!game || btn.disabled) return;
+    onClick();
+  });
+  item.append(main, btn);
+  return item;
+}
+
+function gearGroupTitle(slotId) {
+  const h = document.createElement("h3");
+  h.className = "gear-group-title";
+  h.textContent = getGearSlot(slotId)?.name || slotId;
+  return h;
+}
+
+function renderGearShop(state, list) {
+  const coins = state.coins ?? 0;
+  for (const slotId of GEAR_SHOP_ORDER) {
+    list.appendChild(gearGroupTitle(slotId));
+    for (const def of GEAR_ITEMS.filter((g) => g.slot === slotId)) {
+      const owned = Math.max(0, Math.floor(state.gearInventory?.[def.id] || 0));
+      const broke = coins < def.price;
+      list.appendChild(
+        gearRow(
+          def,
+          `${def.price} xu`,
+          broke ? "Thiếu xu" : "Mua",
+          () => {
+            if (game.buyGear(def.id)) {
+              metersFromGame(game.state);
+              showGearTab("inv", def.id);
+            }
+          },
+          { disabled: broke, extra: owned > 0 ? `Trong kho: ${owned}` : "" }
+        )
+      );
+    }
+  }
+}
+
+function renderGearInventory(state, list) {
+  const inv = state.gearInventory || {};
+  const entries = GEAR_ITEMS.filter((g) => (inv[g.id] || 0) > 0);
+  if (!entries.length) {
+    const empty = document.createElement("p");
+    empty.className = "work-sub";
+    empty.textContent = "Kho trống. Mua đồ ở Cửa hàng trước nhé.";
+    list.appendChild(empty);
+    return;
+  }
+  let focus = null;
+  for (const slotId of GEAR_SHOP_ORDER) {
+    const group = entries.filter((g) => g.slot === slotId);
+    if (!group.length) continue;
+    list.appendChild(gearGroupTitle(slotId));
+    for (const def of group) {
+      const row = gearRow(
+        def,
+        `Còn ${inv[def.id]} trong kho`,
+        "Thả vào bể",
+        () => {
+          closeGearModal();
+          enterGearDrop(game.state, def.id);
+        },
+        { highlight: gearHighlight === def.id }
+      );
+      if (gearHighlight === def.id) focus = row;
+      list.appendChild(row);
+    }
+  }
+  focus?.scrollIntoView({ block: "nearest" });
+}
+
+function renderGearWorn(state, list) {
+  let any = false;
+  for (const fish of game.allFish()) {
+    const rec = fish.record || state;
+    const worn = GEAR_SLOTS.map((s) => getGearItem(rec.gear?.[s.id])).filter(Boolean);
+    if (!worn.length) continue;
+    any = true;
+    const card = document.createElement("article");
+    card.className = "job-item gear-worn-row";
+    const name = document.createElement("h3");
+    name.className = "job-item-title";
+    name.textContent = rec.name || "Cá";
+    const chips = document.createElement("div");
+    chips.className = "gear-worn-chips";
+    for (const def of worn) {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "decor-chip";
+      chip.textContent = `${def.name} ✕`;
+      chip.title = `Tháo ${def.name} về kho`;
+      chip.addEventListener("click", () => {
+        if (!game) return;
+        if (game.unequipGear(fish.record ? fish.rosterId : "main", def.slot)) {
+          renderGearModal(game.state);
+        }
+      });
+      chips.appendChild(chip);
+    }
+    card.append(name, chips);
+    list.appendChild(card);
+  }
+  if (!any) {
+    const empty = document.createElement("p");
+    empty.className = "work-sub";
+    empty.textContent = "Chưa cá nào đeo đồ. Thả đồ vào bể để cá nhặt nhé.";
+    list.appendChild(empty);
+  }
+}
+
+function enterGearDrop(state, gearId = null) {
+  if (!game) return;
+  document.getElementById("decor-toolbar").classList.add("hidden");
+  document.getElementById("gear-toolbar").classList.remove("hidden");
+  document.querySelector("#play .actions")?.classList.add("hidden");
+  game.enterGearDropMode(gearId);
+  refreshGearToolbar(state);
+  syncTankSize();
+}
+
+function refreshGearToolbar(state) {
+  const chips = document.getElementById("gear-drop-chips");
+  const status = document.getElementById("gear-status");
+  if (!chips || !game) return;
+  chips.innerHTML = "";
+  const inv = state.gearInventory || {};
+  const activeId = game.dropGearId;
+  for (const def of GEAR_ITEMS) {
+    const count = Math.max(0, Math.floor(inv[def.id] || 0));
+    if (count <= 0) continue;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "decor-chip" + (activeId === def.id ? " active" : "");
+    btn.textContent = `${def.name} ×${count}`;
+    btn.addEventListener("click", () => {
+      game.setDropGear(def.id);
+      refreshGearToolbar(game.state);
+    });
+    chips.appendChild(btn);
+  }
+  let text = "Chọn một món bên dưới";
+  if (activeId) text = `Chạm lên bể để thả ${getGearItem(activeId)?.name || "đồ"}`;
+  else if (!chips.childElementCount) {
+    text = "Hết đồ trong kho — cá đang đi nhặt!";
+    const hint = document.createElement("span");
+    hint.className = "work-sub";
+    hint.textContent = "Mua thêm ở Trang bị";
+    chips.appendChild(hint);
+  }
+  if (status) status.textContent = text;
+  if (game.gearDropMode) game.setHint(text, Infinity);
 }
 
 function refreshDecorToolbar(state) {
@@ -869,6 +1174,7 @@ function openFishShop(state) {
   exitArrangeMode();
   closeCustomize();
   closeDecorModal();
+  closeGearModal();
   closeWorkModal();
   closeFilterShop();
   document.getElementById("fish-shop-modal").classList.remove("hidden");
@@ -930,6 +1236,7 @@ function openFilterShop(state) {
   exitArrangeMode();
   closeCustomize();
   closeDecorModal();
+  closeGearModal();
   closeWorkModal();
   closeFishShop();
   document.getElementById("filter-modal").classList.remove("hidden");
@@ -1274,6 +1581,7 @@ function openWorkBoard(state) {
 }
 
 let lastAskOpenAt = 0;
+let lastGearDropAt = 0;
 
 /** Cá hỏi bài: mở thẳng câu đó, trả lời đúng cũng nhận xu như "Đi làm". */
 function openAskedJob(state, job) {
@@ -1446,9 +1754,9 @@ async function boot() {
   });
   syncFeedLabel();
   try {
-    await preloadDecorationSprites();
+    await Promise.all([preloadDecorationSprites(), preloadGearSprites()]);
   } catch {
-    /* ảnh trang trí tải sau khi mở cửa hàng */
+    /* ảnh trang trí / trang bị tải sau khi mở cửa hàng */
   }
   try {
     await ensureJobsLoaded();
@@ -1465,6 +1773,7 @@ async function boot() {
       existing.inventory = {};
     }
     if (!Array.isArray(existing.placedDecor)) existing.placedDecor = [];
+    if (!Array.isArray(existing.looseGear)) existing.looseGear = [];
     if (!Array.isArray(existing.companions)) existing.companions = [];
     if (!existing.breedAt || typeof existing.breedAt !== "object") existing.breedAt = {};
     startPlay(existing);

@@ -87,6 +87,7 @@
         <div class="header-actions">
           <button id="btn-sound" class="btn ghost icon-btn" type="button" data-sound-toggle aria-pressed="true" aria-label="Tắt tiếng">🔊</button>
           <button id="btn-decorate" class="btn ghost" type="button">Trang trí</button>
+          <button id="btn-gear" class="btn ghost" type="button">Trang bị</button>
           <button id="btn-customize" class="btn ghost" type="button">Vẻ ngoài</button>
         </div>
       </header>
@@ -131,6 +132,14 @@
         <div class="decor-toolbar-actions">
           <button id="btn-pickup-decor" class="btn ghost dark" type="button">Nhặt lại</button>
           <button id="btn-done-decorate" class="btn primary" type="button">Xong</button>
+        </div>
+      </div>
+
+      <div id="gear-toolbar" class="decor-toolbar hidden" aria-live="polite">
+        <p id="gear-status" class="decor-status">Chạm lên bể để thả đồ</p>
+        <div id="gear-drop-chips" class="decor-place-chips"></div>
+        <div class="decor-toolbar-actions">
+          <button id="btn-done-gear" class="btn primary" type="button">Xong</button>
         </div>
       </div>
     </section>
@@ -205,6 +214,25 @@
             <button id="btn-enter-arrange" class="btn primary" type="button">Vào sắp đặt trên bể</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Modal trang bị cho cá -->
+    <div id="gear-modal" class="modal hidden" role="dialog" aria-labelledby="gear-title">
+      <div class="modal-card work-card decor-card">
+        <div class="work-header">
+          <h2 id="gear-title">Trang bị cho cá</h2>
+          <button id="btn-close-gear" class="btn ghost dark" type="button">Đóng</button>
+        </div>
+        <div class="decor-tabs gear-tabs" role="tablist">
+          <button id="gear-tab-shop" class="decor-tab active" type="button" role="tab" aria-selected="true">Cửa hàng</button>
+          <button id="gear-tab-inv" class="decor-tab" type="button" role="tab" aria-selected="false">Kho</button>
+          <button id="gear-tab-worn" class="decor-tab" type="button" role="tab" aria-selected="false">Cá đang đeo</button>
+        </div>
+        <p id="gear-blurb" class="work-sub"></p>
+        <p id="gear-coins-line" class="decor-coins-line">Bạn có 0 xu</p>
+        <button id="btn-gear-earn" class="btn ghost dark decor-earn" type="button">Kiếm thêm xu</button>
+        <div id="gear-list" class="job-list"></div>
       </div>
     </div>
 

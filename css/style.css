@@ -1017,6 +1017,45 @@ html, body {
   margin-top: 0;
 }
 
+/* Toolbar thả trang bị chỉ có nút Xong */
+#gear-toolbar .decor-toolbar-actions {
+  grid-template-columns: 1fr;
+}
+
+.gear-tabs {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.gear-tabs .decor-tab {
+  padding: 10px 6px;
+}
+
+#gear-coins-line.hidden,
+#btn-gear-earn.hidden {
+  display: none;
+}
+
+.gear-group-title {
+  margin: 8px 2px 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #355868;
+}
+
+.gear-group-title:first-child {
+  margin-top: 0;
+}
+
+.job-item.gear-worn-row {
+  grid-template-columns: 1fr;
+}
+
+.gear-worn-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .fish-shop-card {
   gap: 8px;
   height: min(92vh, 860px);

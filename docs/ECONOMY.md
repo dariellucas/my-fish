@@ -1,7 +1,7 @@
 # My Fish — Kinh tế & Job
 
 > Cập nhật khi đổi giá xu, thưởng job, hoặc nội dung bài.  
-> Lần rà soát gần nhất: 2026-12-16 (bể mới không có đồ trang trí sẵn)  
+> Lần rà soát gần nhất: 2026-12-19 (trang bị cho cá)  
 > Nguồn số: [`js/config.js`](../js/config.js), [`js/jobs.js`](../js/jobs.js)
 
 ## Xu
@@ -44,6 +44,12 @@
 | Mua Mỏ neo / Biển chào / Mũ lặn / Cầu đá / Cối xay (ảnh) | **-36…-46** |
 | Mua Cột đá / Cột đổ / Rương vàng / Hang đá (ảnh) | **-48…-58** |
 | Mua Tàu đắm / Lâu đài rêu / Rạn san hô / Tàu ngầm / Lâu đài 3D (ảnh) | **-70…-95** |
+| Trang bị: Mũ rơm / Mũ hải tặc / Vương miện | **-25 / -35 / -60** |
+| Trang bị: Kính sao / Kính tròn / Kính một mắt | **-20 / -22 / -30** |
+| Trang bị: Tóc bồng / Tóc hai bím / Tóc cầu vồng | **-28 / -28 / -32** |
+| Trang bị: Áo thủy thủ / Áo hoa / Áo choàng vua | **-30 / -30 / -55** |
+| Trang bị: Tạ ấm / Tạ tay / Tạ đòn | **-20 / -24 / -35** |
+| Trang bị: Sách biển / Sách khoa học / Sách phép thuật | **-18 / -22 / -40** |
 
 Hằng số:
 
@@ -54,6 +60,8 @@ Hằng số:
 - `DEFAULT_STATE.coins = 25`
 - `DECORATIONS[].price` — giá từng món trang trí
 - `MAX_PLACED_DECOR = 15`
+- `GEAR_ITEMS[].price` — giá từng món trang bị
+- `MAX_LOOSE_GEAR = 6` — số món trang bị cùng lúc trong bể chờ cá nhặt
 
 Mua thêm một con trong cửa hàng tốn **200** xu và cá vào bể đã lớn. Cá con đẻ trong bể không tốn xu, mỗi lần một con, và **không thay cho việc mua** — muốn đúng loài, đúng giới tính thì vẫn trả xu. Thả một con về biển cũng **không cộng xu**; chỉ mở chỗ trong bể. Nhịp đẻ và thói quen ở [GAME.md](GAME.md).
 
@@ -65,6 +73,13 @@ Bể mới chỉ có bãi cát. Rong, đá và mọi món khác không có sẵn
 2. **Mua** trừ xu (`Game.spendCoins` / `buyDecoration`) → cộng vào `state.inventory`
 3. **Sắp đặt**: chọn món trong kho → đặt / kéo trên canvas; **Nhặt lại** trả về kho
 4. Lưu `inventory` + `placedDecor` cùng save cá (`localStorage`)
+
+## Trang bị cho cá
+
+1. Nút **Trang bị** (header) → modal **Cửa hàng** / **Kho** / **Cá đang đeo**
+2. **Mua** trừ xu (`Game.buyGear`) → cộng vào `state.gearInventory`
+3. **Thả vào bể** trừ 1 trong kho → món vào `looseGear`; cá nhặt thì món chuyển sang `gear` của cá đó
+4. Cá nhặt món cùng chỗ với món đang đeo → món cũ **về kho** (không mất, không hoàn xu). Tháo ở tab Cá đang đeo cũng về kho
 
 ## Lọc nước
 

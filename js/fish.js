@@ -8,6 +8,7 @@ import {
   easeFace,
   makeFace,
 } from "./face.js";
+import { paintFishGear } from "./gear.js";
 
 /* ==================== ẢNH PNG CHO 5 LOÀI CÁ ====================
  * Ảnh cắt bằng tools/cut-fish-sprites.py từ assets/fish/source.png, cá quay mặt sang TRÁI.
@@ -65,6 +66,19 @@ const SPRITE_META = {
     ],
     mouth: { x: 0.395, y: 0.164, w: 0.0655, h: 0.0909, skin: "#f0972e" },
   },
+};
+
+/**
+ * Điểm đeo trang bị theo phần của bodyW / bodyH từ tâm thân (x dương = phía mõm), khớp ảnh PNG:
+ * head = đỉnh đầu (mũ, tóc), body = giữa thân (áo), belly = dưới bụng (tạ).
+ * Kính lấy mắt, sách lấy miệng từ SPRITE_META.
+ */
+const GEAR_ANCHORS = {
+  goldfish: { head: { x: 0.24, y: -0.44 }, body: { x: -0.26, y: 0.18 }, belly: { x: 0.02, y: 0.5 } },
+  clown: { head: { x: 0.28, y: -0.44 }, body: { x: -0.2, y: 0.14 }, belly: { x: 0.04, y: 0.5 } },
+  betta: { head: { x: 0.26, y: -0.3 }, body: { x: -0.12, y: 0.12 }, belly: { x: 0.08, y: 0.5 } },
+  neon: { head: { x: 0.32, y: -0.26 }, body: { x: -0.08, y: 0.16 }, belly: { x: 0.08, y: 0.55 } },
+  blob: { head: { x: 0.28, y: -0.44 }, body: { x: -0.22, y: 0.16 }, belly: { x: 0.04, y: 0.5 } },
 };
 
 const FISH_SPRITES = {};
@@ -312,6 +326,13 @@ export class Fish {
     if (getFishSprite(shape)) return SPRITE_META[shape].mouth;
     const m = MOUTH_LOCAL[shape] || MOUTH_LOCAL.goldfish;
     return { x: m.x + this.look.mouthX, y: m.y + this.look.mouthY };
+  }
+
+  /** Điểm đeo trang bị (xem GEAR_ANCHORS). */
+  gearAnchors(shape = this.species.shape || "goldfish") {
+    const base = GEAR_ANCHORS[shape] || GEAR_ANCHORS.goldfish;
+    const meta = SPRITE_META[shape] || SPRITE_META.goldfish;
+    return { ...base, eyes: meta.eyes, mouth: this.mouthLocal(shape) };
   }
 
   mouthPos() {
@@ -617,6 +638,12 @@ export class Fish {
       this.paintBody(ctx, spec, bodyW, bodyH, pal);
       this.paintFace(ctx, spec, bodyW, bodyH, pal, protrude);
       spec.pectoral(ctx, bodyW, bodyH, flap, pal, this.look, this.phase);
+    }
+
+    if (this.state.gear) {
+      paintFishGear(ctx, this.state.gear, this.gearAnchors(shape), bodyW, bodyH, {
+        t: this.phase * 0.25,
+      });
     }
 
     if (this.carrying) {

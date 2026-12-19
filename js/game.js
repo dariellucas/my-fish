@@ -34,7 +34,11 @@ import {
   DECORATIONS,
   SEX,
   isSex,
+  getGearItem,
+  MAX_LOOSE_GEAR,
+  GEAR_MOOD_BOOST,
 } from "./config.js";
+import { drawLooseGear, newGearUid } from "./gear.js";
 import { Fish } from "./fish.js";
 import { Brain } from "./brain.js";
 import { isLook, lookFromId, makeLook, mixLook, sanitizeLook } from "./look.js";
@@ -166,6 +170,17 @@ export class Game {
     this.selectedDecorUid = null;
     this.draggingDecor = false;
     this.decorDirty = false;
+    /** Chế độ thả trang bị: chạm lên bể để thả món đang chọn */
+    this.gearDropMode = false;
+    /** gearId đang chọn để thả */
+    this.dropGearId = null;
+    /** uid món trong bể → vận tốc rơi (px/giây). Không lưu. */
+    this.gearFall = new Map();
+    if (!this.state.gear || typeof this.state.gear !== "object") this.state.gear = {};
+    if (!this.state.gearInventory || typeof this.state.gearInventory !== "object") {
+      this.state.gearInventory = {};
+    }
+    if (!Array.isArray(this.state.looseGear)) this.state.looseGear = [];
     if (!this.state.breedAt || typeof this.state.breedAt !== "object" || Array.isArray(this.state.breedAt)) {
       this.state.breedAt = {};
     }
@@ -537,6 +552,8 @@ export class Game {
       fish.clearTarget("wander");
       this.leaving.push(fish);
     }
+    for (const id of Object.values(record.gear || {})) this.addGearToInventory(id);
+    if (fish?.gearUid) fish.gearUid = null;
     const speciesId = record.species;
     const adultsLeft = this.allFish().filter(
       (item) => this.isAdult(item) && item.state.species === speciesId
@@ -559,8 +576,245 @@ export class Game {
     return Math.max(0, Math.floor(this.state.inventory?.[typeId] || 0));
   }
 
+  gearCount(id) {
+    return Math.max(0, Math.floor(this.state.gearInventory?.[id] || 0));
+  }
+
+  addGearToInventory(id, n = 1) {
+    if (!getGearItem(id)) return;
+    const inv = { ...(this.state.gearInventory || {}) };
+    inv[id] = (inv[id] || 0) + n;
+    if (inv[id] <= 0) delete inv[id];
+    this.state.gearInventory = inv;
+  }
+
+  /** Mua 1 món trang bị → cộng vào kho */
+  buyGear(id) {
+    const def = getGearItem(id);
+    if (!def) return false;
+    if (!this.spendCoins(def.price)) return false;
+    this.addGearToInventory(id);
+    this.persist(true);
+    this.setHint(`Đã mua ${def.name}!`, 2);
+    playSfx("coin");
+    return true;
+  }
+
+  /** Bản ghi lưu của cá (state cho cá chính, record cho cá mua / cá con). */
+  fishRecord(fish) {
+    return fish.record || this.state;
+  }
+
+  /** Cá theo id: "main" là cá tạo lúc đầu, còn lại là id trong companions. */
+  fishById(id) {
+    if (id === "main") return this.fish;
+    return this.companions.find((f) => f.rosterId === id) || null;
+  }
+
+  enterGearDropMode(gearId = null) {
+    if (this.playMode) this.exitPlayMode();
+    if (this.decorateMode) this.exitDecorateMode();
+    this.clearHover();
+    this.gearDropMode = true;
+    this.setDropGear(gearId);
+  }
+
+  exitGearDropMode() {
+    this.gearDropMode = false;
+    this.dropGearId = null;
+    this.setHint("");
+  }
+
+  setDropGear(id) {
+    this.dropGearId = id && this.gearCount(id) > 0 ? id : null;
+    this.setHint(
+      this.dropGearId ? "Chạm lên bể để thả đồ" : "Chọn một món bên dưới",
+      Infinity
+    );
+    return !!this.dropGearId;
+  }
+
+  /** Thả món đang chọn vào bể tại (x, y); món chìm dần xuống cát. */
+  dropGearAt(x, y) {
+    const id = this.dropGearId;
+    if (!this.gearDropMode || !id || this.gearCount(id) <= 0) return false;
+    if (this.state.looseGear.length >= MAX_LOOSE_GEAR) {
+      this.setHint(`Đợi cá nhặt bớt đã (tối đa ${MAX_LOOSE_GEAR} món)`, 2.2);
+      playSfx("nope");
+      return false;
+    }
+    const { w, h } = this.bounds;
+    if (w < 40 || h < 40) return false;
+    this.addGearToInventory(id, -1);
+    const item = {
+      uid: newGearUid(),
+      itemId: id,
+      xNorm: Math.max(0.03, Math.min(0.97, x / w)),
+      yNorm: Math.max(0.05, Math.min(this.gearFloorNorm(), y / h)),
+    };
+    this.state.looseGear = [...this.state.looseGear, item];
+    this.gearFall.set(item.uid, 20);
+    if (this.gearCount(id) <= 0) this.setDropGear(null);
+    for (const fish of this.allFish()) {
+      if (!fish.dependent) fish.react("curious", 1.2);
+    }
+    this.persist(true);
+    playSfx("splash");
+    return true;
+  }
+
+  /** Đáy cho món trang bị (theo phần chiều cao bể), để cá bơi sát đáy vẫn nhặt được. */
+  gearFloorNorm() {
+    const h = this.bounds.h || 1;
+    return Math.max(0.5, (h - 54) / h);
+  }
+
+  gearResting(item) {
+    return !this.gearFall.has(item.uid);
+  }
+
+  /**
+   * Món trang bị chìm dần; cá rảnh gần nhất bơi tới nhặt.
+   * Ưu tiên cá chưa đeo gì ở chỗ đó, nên đồ được chia đều cho cả bể.
+   */
+  updateGear(dt) {
+    const list = this.state.looseGear;
+    const { w, h } = this.bounds;
+    if (!list.length || w < 40 || h < 40) {
+      for (const fish of this.allFish()) this.dropGearTarget(fish);
+      return;
+    }
+
+    const floor = this.gearFloorNorm();
+    for (const item of list) {
+      if (!this.gearFall.has(item.uid)) {
+        if (item.yNorm < floor - 0.002) this.gearFall.set(item.uid, 0);
+        else continue;
+      }
+      const vy = Math.min(70, this.gearFall.get(item.uid) + 40 * dt);
+      item.yNorm += (vy * dt) / h;
+      item.xNorm += (Math.sin(item.yNorm * 18) * 10 * dt) / w;
+      item.xNorm = Math.max(0.03, Math.min(0.97, item.xNorm));
+      if (item.yNorm >= floor) {
+        item.yNorm = floor;
+        this.gearFall.delete(item.uid);
+      } else {
+        this.gearFall.set(item.uid, vy);
+      }
+    }
+
+    const fetching = this.playMode && (this.fetchPhase === "seek" || this.fetchPhase === "return");
+    const fishes = this.allFish().filter(
+      (f) =>
+        !f.dependent &&
+        !f.departing &&
+        !f.askHold &&
+        !(fetching && f === (this.fetcher || this.fish))
+    );
+    if (this.feeding) {
+      for (const fish of fishes) this.dropGearTarget(fish);
+      return;
+    }
+
+    const pairs = [];
+    for (const fish of fishes) {
+      const mouth = fish.mouthPos();
+      const worn = fish.state.gear || {};
+      for (const item of list) {
+        const def = getGearItem(item.itemId);
+        if (!def) continue;
+        const x = item.xNorm * w;
+        const y = item.yNorm * h;
+        const d = Math.hypot(x - mouth.x, y - mouth.y);
+        const has = worn[def.slot];
+        // Đã đeo đúng món này rồi thì không nhặt lại; đã có món khác cùng chỗ thì xếp sau
+        if (has === def.id) continue;
+        pairs.push({ fish, item, x, y, d, score: d + (has ? 600 : 0) });
+      }
+    }
+    pairs.sort((a, b) => a.score - b.score);
+    const assigned = new Map();
+    const taken = new Set();
+    for (const pair of pairs) {
+      if (assigned.has(pair.fish) || taken.has(pair.item)) continue;
+      assigned.set(pair.fish, pair);
+      taken.add(pair.item);
+    }
+
+    for (const fish of fishes) {
+      const pair = assigned.get(fish);
+      if (!pair) {
+        this.dropGearTarget(fish);
+        continue;
+      }
+      if (fish.gearUid !== pair.item.uid) fish.react("eager", 1.2);
+      fish.gearUid = pair.item.uid;
+      fish.setTarget(pair.x, pair.y, "seek");
+      if (pair.d < 34) {
+        this.equipGear(fish, pair.item);
+        return;
+      }
+    }
+  }
+
+  /** Cá thôi đuổi món trang bị (chỉ khi chính nó đang đuổi, không đụng tới việc khác). */
+  dropGearTarget(fish) {
+    if (!fish.gearUid) return;
+    fish.gearUid = null;
+    if (fish.mode === "seek" && !this.feeding) fish.clearTarget("wander");
+  }
+
+  /** Cá nhặt món trong bể và đeo; món cũ cùng chỗ về kho. */
+  equipGear(fish, item) {
+    const def = getGearItem(item.itemId);
+    this.state.looseGear = this.state.looseGear.filter((g) => g.uid !== item.uid);
+    this.gearFall.delete(item.uid);
+    fish.gearUid = null;
+    fish.clearTarget("celebrate");
+    if (!def) return;
+    const rec = this.fishRecord(fish);
+    const gear = { ...(rec.gear || {}) };
+    const old = gear[def.slot];
+    if (old) this.addGearToInventory(old);
+    gear[def.slot] = def.id;
+    rec.gear = gear;
+    fish.react("excited", 2.5);
+    fish.wiggleBoost = 4;
+    fish.triggerChomp();
+    this.state.mood = Math.min(100, this.state.mood + GEAR_MOOD_BOOST);
+    const slotLines = DIALOGUE.gearSlot?.[def.slot] || [];
+    const lines = old ? DIALOGUE.gearSwap : [...DIALOGUE.gearOn, ...slotLines];
+    this.sayFrom(fish, lines, { style: "exclaim", category: "gear", force: true });
+    const name = rec.name || "Cá";
+    this.setHint(
+      old ? `${name} đổi sang ${def.name}, món cũ về kho` : `${name} đeo ${def.name}!`,
+      2.4
+    );
+    playSfx("bubble");
+    this.persist(true);
+    if (old) this.onGearChange?.();
+  }
+
+  /** Tháo một món của cá về kho. */
+  unequipGear(fishId, slot) {
+    const fish = this.fishById(fishId);
+    if (!fish) return false;
+    const rec = this.fishRecord(fish);
+    const id = rec.gear?.[slot];
+    if (!id) return false;
+    const gear = { ...rec.gear };
+    delete gear[slot];
+    rec.gear = gear;
+    this.addGearToInventory(id);
+    fish.react("surprised", 0.8);
+    this.persist(true);
+    playSfx("tap");
+    return true;
+  }
+
   enterDecorateMode(placeTypeId = null) {
     if (this.playMode) this.exitPlayMode();
+    if (this.gearDropMode) this.exitGearDropMode();
     this.clearHover();
     this.decorateMode = true;
     this.placeTypeId = placeTypeId;
@@ -693,6 +947,7 @@ export class Game {
 
   enterPlayMode() {
     if (this.decorateMode) this.exitDecorateMode();
+    if (this.gearDropMode) this.exitGearDropMode();
     this.playMode = true;
     this.fetchPhase = "aim";
     this.fetcher = null;
@@ -801,6 +1056,7 @@ export class Game {
 
     this.updateFood(dt);
     this.updateEating(dt);
+    this.updateGear(dt);
     this.updateMoodSpeech(dt);
     this.updateAsk(dt);
 
@@ -1044,6 +1300,7 @@ export class Game {
       this.hoverActive &&
       !this.playMode &&
       !this.decorateMode &&
+      !this.gearDropMode &&
       !this.feeding &&
       !this.uiPaused;
 
@@ -1431,6 +1688,8 @@ export class Game {
       ctx.globalAlpha = 1;
     }
 
+    drawLooseGear(ctx, this.state.looseGear, w, h, t, (item) => this.gearResting(item));
+
     this.ball.draw(ctx);
     const school = [...this.allFish(), ...this.leaving].sort((a, b) => a.y - b.y);
     for (const fish of school) fish.draw(ctx, t);
@@ -1493,7 +1752,13 @@ export class Game {
   /** Lên lịch / dọn việc cá đứng im hỏi bài. */
   updateAsk(dt) {
     const ask = this.ask;
-    const busy = this.playMode || this.decorateMode || this.feeding || this.uiPaused;
+    const busy =
+      this.playMode ||
+      this.decorateMode ||
+      this.gearDropMode ||
+      this.feeding ||
+      this.uiPaused ||
+      this.state.looseGear.length > 0;
 
     if (ask.active) {
       const fish = ask.active.fish;
@@ -2012,6 +2277,9 @@ function companionView(tank, record) {
     },
     get sex() {
       return record.sex;
+    },
+    get gear() {
+      return record.gear;
     },
     get hunger() {
       return tank.hunger;

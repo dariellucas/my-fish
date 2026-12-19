@@ -1,7 +1,7 @@
 # My Fish — Kỹ thuật
 
 > Cập nhật khi đổi stack, cấu trúc file, hoặc cách lưu dữ liệu.  
-> Lần rà soát gần nhất: 2026-12-19 (cá vẽ bằng ảnh PNG)
+> Lần rà soát gần nhất: 2026-12-19 (trang bị cho cá)
 
 ## Stack
 
@@ -46,12 +46,16 @@ Fish-app/
     ├── face.js         # Nét mặt: tham số liên tục, cảm xúc / phản ứng, easing
     ├── tank.js         # Parallax bể
     ├── ball.js         # Ném bóng kéo–thả
+    ├── gear.js         # Trang bị: tải ảnh, vẽ món trong bể, vẽ món cá đang đeo
+    ├── decorations.js  # Đồ trang trí trên cát
     ├── speech.js       # Manga speech bubbles
     ├── jobs.js         # Pool job local + chấm đáp án
     ├── jobs-remote.js  # Fetch Sheet qua Apps Script + cache
     └── ui.js           # Meters, chips loài/giới tính, preview
 assets/fish/            # Ảnh cá PNG nền trong suốt + source.png (ảnh mẫu)
+assets/gear/            # 18 ảnh trang bị PNG + source.webp (ảnh mẫu)
 tools/cut-fish-sprites.py  # Cắt ảnh mẫu thành 5 PNG
+tools/cut-gear-sprites.py  # Cắt ảnh mẫu trang bị thành 18 PNG
 ```
 
 ## Vòng lặp game
@@ -59,7 +63,7 @@ tools/cut-fish-sprites.py  # Cắt ảnh mẫu thành 5 PNG
 [`Game`](../js/game.js):
 
 1. `update(dt)` — đói/tâm trạng, thức ăn, eating, fetch, fish, speech
-2. `draw(t)` — tank → food → sparks → ball → fish → speech bubble
+2. `draw(t)` — tank → decor → food → sparks → trang bị trong bể → ball → fish (kèm đồ đang đeo) → speech bubble
 
 Đói, tâm trạng, độ sạch nước và độ hao bông lọc **chỉ** tick khi tab đang mở (không trừ theo thời gian thật khi đóng app).
 
@@ -109,10 +113,20 @@ tools/cut-fish-sprites.py  # Cắt ảnh mẫu thành 5 PNG
 - `Fish.mouthLocal()` lấy miệng từ `SPRITE_META` khi có ảnh; ăn mồi, ngậm ngọc, hắt xì đều dùng nó.
 - Màu cố định theo loài: `tint` trong `SPECIES`. Ô chọn màu ẩn trong `index.html`; field `color` vẫn lưu để không phải đổi save.
 
+## Trang bị (gear)
+
+- Danh mục: `GEAR_SLOTS` (thứ tự vẽ: áo, tóc, mũ, kính, tạ, sách) và `GEAR_ITEMS` trong [`js/config.js`](../js/config.js). `w` là độ rộng khi đeo theo `bodyW`; kính có `lens` (tâm tròng theo phần ảnh) và `lensR` để khớp tròng vào mắt cá.
+- Ảnh: đặt ảnh mẫu mới (cột nhãn bên trái, rồi 6 hàng x 3 món theo thứ tự `ROWS` trong script) vào `assets/gear/source.webp`, chạy `python tools/cut-gear-sprites.py`. Script làm tròng kính tròn / một mắt gần trong suốt.
+- `GEAR_ANCHORS` trong [`js/fish.js`](../js/fish.js): điểm đỉnh đầu / giữa thân / dưới bụng theo loài, cùng đơn vị với `SPRITE_META`. `Fish.gearAnchors()` gộp thêm mắt (`SPRITE_META.eyes`) và miệng (`mouthLocal`). Đổi ảnh cá thì đo lại.
+- [`js/gear.js`](../js/gear.js): `paintFishGear` vẽ trong hệ tọa độ của cá (sau `scale(facing)`), áo bị cắt theo elip thân; mọi món lật cùng cá. `drawLooseGear` vẽ món đang chìm.
+- `Game.updateGear`: cho món chìm (vận tốc trong `gearFall`, không lưu), chia món cho cá theo điểm = khoảng cách + 600 nếu cá đã có món ở chỗ đó, cá đuổi bằng `setTarget(..., "seek")` (`fish.gearUid` đánh dấu đang đuổi đồ). Miệng cách món dưới 34px thì `equipGear`.
+- Ghi món vào `fishRecord(fish)`: `state` cho cá chính, `record` cho cá mua / cá con (`companionView.gear`).
+
 ## Persist
 
 - Key: `my-fish-v1`
 - Load: [`js/storage.js`](../js/storage.js) — merge `DEFAULT_STATE`, clamp hunger/mood/growth/`cleanliness`/`padLife`, mặc định `coins` / `completedJobs` / `hasFilter: false` / `filterPads: 0` nếu thiếu (bể cũ bắt đầu nước sạch, chưa có máy)
+- Trang bị: `sanitizeGear` (chỉ giữ món có thật và đúng chỗ, dùng cho cả `gear` cá chính và `companions[].gear`), `sanitizeGearInventory`, `sanitizeLooseGear` (tối đa `MAX_LOOSE_GEAR`). Save cũ thiếu field = rỗng
 - `coachStep` thiếu → `3` (đã xem hết gợi ý lần đầu). `breedTipSeen` thiếu → `true` (không spam tip đẻ cho save cũ)
 
 ## Ghi chú iPad
