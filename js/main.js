@@ -1160,7 +1160,7 @@ function renderFishRoster(state) {
     item.className = "job-item fish-roster-row";
     const dot = document.createElement("span");
     dot.className = "fish-color-dot";
-    dot.style.background = row.color;
+    dot.style.background = spec?.tint || row.color;
     dot.setAttribute("aria-hidden", "true");
     const main = document.createElement("div");
     main.className = "job-item-main";

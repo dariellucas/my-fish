@@ -3,9 +3,10 @@ export const SPECIES = [
     id: "vang",
     name: "Cá vàng",
     price: 200,
-    shape: "goldfish", // chibi tròn sọc cam vàng, mắt hạt đậu (Ảnh 1)
+    shape: "goldfish", // ảnh assets/fish/goldfish.png; tall khớp khung thân ảnh 218x157
+    tint: "#ff9d2e", // màu chuẩn của loài (cá vẽ bằng ảnh nên không đổi màu)
     body: 1.06,
-    tall: 1.52,
+    tall: 1.42,
     fin: 1.0,
     eye: 1.0,
   },
@@ -13,9 +14,10 @@ export const SPECIES = [
     id: "he",
     name: "Cá hề",
     price: 200,
-    shape: "clown", // oval cá: mõm, cuống đuôi, 3 sọc, mắt trong đầu
+    shape: "clown", // ảnh assets/fish/clownfish.png; tall khớp khung thân ảnh 229x158
+    tint: "#ff6a00",
     body: 1.2,
-    tall: 1.18,
+    tall: 1.54,
     fin: 1.0,
     eye: 1.0,
   },
@@ -23,9 +25,10 @@ export const SPECIES = [
     id: "betta",
     name: "Cá betta",
     price: 200,
-    shape: "betta", // đầu vàng thân xanh sọc, vây lưng gai + vây cam dài (Ảnh 4)
+    shape: "betta", // ảnh assets/fish/betta.png; tall khớp khung thân ảnh 190x100
+    tint: "#2f5fd0",
     body: 1.12,
-    tall: 1.32,
+    tall: 1.1,
     fin: 1.1,
     eye: 1.0,
   },
@@ -33,9 +36,10 @@ export const SPECIES = [
     id: "neon",
     name: "Cá neon",
     price: 200,
-    shape: "neon", // thân thon, một mắt, sọc xanh ngang, bụng đỏ
+    shape: "neon", // ảnh assets/fish/neon.png; tall khớp khung thân ảnh 253x105
+    tint: "#2ad8ff",
     body: 1.2,
-    tall: 1.12,
+    tall: 0.92,
     fin: 1.0,
     eye: 1.0,
   },
@@ -43,9 +47,10 @@ export const SPECIES = [
     id: "mun",
     name: "Cá mún",
     price: 200,
-    shape: "blob", // tròn bầu xanh ngọc–xanh dương có vảy, mắt anime, vây lime (Ảnh 3)
+    shape: "blob", // cá mún (platy), ảnh assets/fish/platy.png; tall khớp khung thân ảnh 229x143
+    tint: "#ff7a1a",
     body: 1.04,
-    tall: 1.62,
+    tall: 1.2,
     fin: 1.0,
     eye: 1.0,
   },
@@ -79,7 +84,7 @@ export const SEX_TRAITS = {
   m: { tailSize: 1.18, dorsalSize: 1.18, pectoralSize: 1.05, blush: 0.8 },
   f: { bodyH: 1.06, blush: 1.25 },
 };
-/** Cá trống rực hơn: tăng độ bão hòa màu thân (cộng thêm vào HSL s). */
+/** Cá trống rực hơn: tăng độ bão hòa màu thân (cộng thêm vào HSL s). Không dùng từ khi cá vẽ bằng ảnh. */
 export const MALE_SATURATION_BOOST = 0.1;
 
 export const DEFAULT_STATE = {

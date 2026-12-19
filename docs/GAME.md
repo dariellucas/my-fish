@@ -12,38 +12,38 @@
 
 ## Luồng chính
 
-1. **Tạo cá** — nhập tên, chọn chủng loại, chọn màu (nút màu có sẵn)
+1. **Tạo cá** — nhập tên, chọn chủng loại và giới tính (màu cố định theo loài)
 2. **Nuôi trong bể** — parallax, cá bơi, bubble thoại manga. Bể mới chỉ có nước và bãi cát; rong, đá và mọi đồ trang trí phải mua rồi đặt
 3. **Cho ăn** — tốn xu, cá đớp từng viên thức ăn
 4. **Lọc nước** — nước đục dần khi đang mở game; mua máy lọc, rồi mua bông lọc khi bông bẩn
 5. **Chơi bóng** — kéo–thả ném (lực theo độ dài kéo), cá nhặt mang về
 6. **Hover chơi** — di chuột (hoặc chạm) trên bể → cá chạy theo, tăng cảm xúc
 7. **Đi làm** — chọn job freelancer, làm đúng mới nhận xu
-8. **Vẻ ngoài** — đổi chủng / màu bất cứ lúc nào
+8. **Vẻ ngoài** — đổi chủng bất cứ lúc nào
 9. **Mua cá** — mua thêm bạn; trong danh sách **Cá trong bể** có thể đổi tên từng con (Lưu / Enter)
 10. **Chơi lại từ đầu** — trong Vẻ ngoài; phải giải đúng một phép tính hoặc dịch Anh→Việt (`RESET_CHALLENGES`) rồi mới xóa save và về màn tạo cá
 11. **Tiếng** — nút 🔊 trên thanh trên (và lúc tạo cá). Nhạc nền pentatonic nhẹ cùng tiếng đớp, ném bóng, xu, và trả lời sai. Tắt/bật được nhớ ở `localStorage` (`my-fish-audio-v1`). Nhạc bắt đầu sau lần chạm đầu tiên.
 
 ## Loài cá
 
-Art: **kawaii góc 3/4** vẽ bằng Canvas ([`js/fish.js`](../js/fish.js)) — luôn **hai mắt** (mắt gần to hơn, mắt xa hẹp hơn; cá hề và betta có mắt xa nhô khỏi trán), mồm nằm giữa hai mắt, má hồng, viền đậm, hoa tiết clip trong thân. **Không** dùng sprite PNG. Màu trong `COLORS` là **màu chủ đạo** của thân. Sọc, đốm, vây và mống mắt là màu phụ tự phối (cùng họ màu hoặc lệch khoảng 150°) để vẫn tương phản. Dải trắng của cá hề giữ màu trắng.
+Art: **ảnh PNG nền trong suốt** cắt từ ảnh mẫu (`assets/fish/*.png`, xem [TECH.md](TECH.md#hình-cá-ảnh-png)). Mặt cười đã vẽ sẵn trong ảnh; game chỉ vẽ đè mí mắt, miệng há / mếu, nước mắt, mồ hôi khi nét mặt đổi. Mỗi loài **một màu cố định** như ảnh (`tint` trong `SPECIES` dùng cho chấm màu danh sách cá). Khi ảnh chưa tải xong, cá vẽ tạm bằng Canvas (`SPECIES_ART`).
 
-| ID | Tên | Shape | Đặc điểm nhìn |
-|----|-----|-------|----------------|
-| `vang` | Cá vàng | `goldfish` | Thân tròn viền tím, mặt vàng, sọc cam về phía đuôi, mắt hạt đậu, miệng chữ U |
-| `he` | Cá hề | `clown` | Thân cam bầu, hai dải trắng viền navy, mắt cartoon xanh (mắt xa nhô trán), cười rộng |
-| `betta` | Cá betta | `betta` | Đầu vàng, thân xanh sọc vàng, vây cam gai / xẻ, mắt xa nhô trán, miệng tam giác |
-| `neon` | Cá neon | `neon` | Mặt ngọc, sọc sóng và đốm cam, mắt tím, miệng chữ D có lưỡi, vây sọc cam–xanh |
-| `mun` | Cá mún | `blob` | Tròn hai tông ngọc–xanh dương, vảy lưng, mắt anime, môi chữ c, vây xanh chuyển lime |
+| ID | Tên | Shape | Ảnh | Đặc điểm nhìn |
+|----|-----|-------|-----|----------------|
+| `vang` | Cá vàng | `goldfish` | `goldfish.png` | Thân tròn cam vàng, vảy, đuôi kép xòe, hai mắt to, miệng cười há |
+| `he` | Cá hề | `clown` | `clownfish.png` | Thân cam, ba dải trắng viền đen, vây viền đen, hai mắt to, cười há |
+| `betta` | Cá betta | `betta` | `betta.png` | Thân xanh ánh kim, vây và đuôi halfmoon đỏ–xanh rất dài, mỉm cười |
+| `neon` | Cá neon | `neon` | `neon.png` | Thân thon xám bạc, dải xanh neon, bụng đỏ, vây trong, mỉm cười |
+| `mun` | Cá mún | `blob` | `platy.png` | Thân bầu cam đỏ, đốm đen gốc đuôi, miệng cười há |
 
-Nét mặt (xem [`js/face.js`](../js/face.js)): mặt là bộ tham số liên tục, đổi mượt chứ không nhảy bậc.
+Nét mặt (xem [`js/face.js`](../js/face.js)): mặt là bộ tham số liên tục, đổi mượt chứ không nhảy bậc. Với ảnh, chỉ phần mí mắt, độ há / mếu của miệng, nước mắt và mồ hôi hiện ra; lông mày, má hồng và hướng nhìn nằm cố định trong ảnh.
 
 - **Cảm xúc nền** theo mood và độ no: vui (mắt cười cong, má đỏ, miệng cười to kiểu riêng từng loài, mắt long lanh), bình thường (mỉm nhẹ), buồn (mày xếch lo lắng, mắt to rưng rưng, nước mắt, miệng mếu), đói (mí sụp, đồng tử nhỏ, miệng há nhỏ).
 - **Phản ứng ngắn**: giật mình khi thả mồi hoặc ném bóng (mắt tròn, miệng O, dấu `!`), hào hứng khi ăn xong / chơi xong (mắt cười, miệng cười há, sao lấp lánh), háo hức khi đuổi mồi / bóng / con trỏ, đang đớp, tò mò khi soi đồ trang trí, sợ khi trốn (mày xếch, giọt mồ hôi), buồn ngủ khi nằm nghỉ (mí sụp, nháy chậm, chữ `Z`), đang hỏi bài (nhướn một bên mày), hắt xì.
 - **Tính cách trên mặt**: Nhát (mày lo lắng, đồng tử to, má đỏ, hay liếc ra sau), Tò mò (một mày nhướn, mắt to, hay nhìn quanh), Tham ăn (mắt lấp lánh, miệng hé, thỉnh thoảng liếm môi), Nghịch (cười toe, nháy mắt, lè lưỡi), Điềm đạm (mí hơi sụp, mỉm nhẹ).
 - Mắt nhìn theo hướng bơi hoặc theo mồi / bóng / con trỏ. Thỉnh thoảng nháy đôi; buồn ngủ nháy chậm.
 
-Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
+Màu: ô chọn màu đã ẩn (`hidden` trong `index.html`). `COLORS` và field `color` vẫn còn để save cũ đọc được, nhưng không còn ảnh hưởng tới hình cá.
 
 ## Trạng thái cá (persist)
 
@@ -51,7 +51,7 @@ Màu: 8 nút preset trong `COLORS` ([`js/config.js`](../js/config.js)).
 |-------|---------|---------|
 | `name` | Tên cá | Bắt buộc lúc tạo |
 | `species` | ID loài | |
-| `color` | Mã màu hex | |
+| `color` | Mã màu hex | Không còn dùng để vẽ (màu theo loài) |
 | `hunger` | Độ no 0–100 | Chỉ giảm khi **đang mở game** |
 | `mood` | Tâm trạng 0–100 | Nền cho **cảm xúc**; tụt khi lâu không chơi bóng |
 | `growth` | Độ lớn / béo 0.35–1.2 | Tăng khi ăn, giảm nhẹ khi rất đói |
@@ -134,13 +134,13 @@ Nước bẩn và bông lọc hao **chỉ khi game đang chạy**, không trừ 
 
 ## Đẻ và lớn
 
-Đẻ không tốn xu và **không thay cho việc mua cá** (200 xu, cá vào bể đã lớn, đúng loài và màu). Muốn thêm một con theo ý mình thì vẫn mua.
+Đẻ không tốn xu và **không thay cho việc mua cá** (200 xu, cá vào bể đã lớn, đúng loài và giới tính). Muốn thêm một con theo ý mình thì vẫn mua.
 
 Chỉ chạy khi **game đang mở**. Tắt máy không nở cá và không làm bé lớn thêm.
 
 ### Người chơi biết cách nào
 
-- Modal **Mua cá**: khối **Muốn có cá con?** với checklist live (một trống + một mái cùng loài, nhà trên cát, no, nước trong, chờ/nghỉ). Blurb nói rõ mua để chọn loài/giới tính/màu; đẻ trong bể không tốn xu
+- Modal **Mua cá**: khối **Muốn có cá con?** với checklist live (một trống + một mái cùng loài, nhà trên cát, no, nước trong, chờ/nghỉ). Blurb nói rõ mua để chọn loài/giới tính; đẻ trong bể không tốn xu
 - Modal **Trang trí**: cửa hàng và tab Sắp đặt nhắc cần **2** món trên cát để bố mẹ có nhà
 - Tip **một lần** (`breedTipSeen`) khi bể lần đầu có cặp trống + mái trưởng thành cùng loài: hint “Một trống và một mái cùng loài có thể có bé nếu no, nước sạch và có nhà trên cát”. Có hai cá lớn cùng loài nhưng cùng giới thì hint “Cần một trống và một mái cùng loài để có bé” (và thoại `needMate`). Save cũ thiếu field = đã xem
 - Thanh **next-step** ưu tiên gợi ý đẻ khi đã có cặp (sau đói / nước bẩn khẩn cấp): thiếu nhà, cần ăn, cần lọc, hoặc đếm phút đang chờ
@@ -149,12 +149,12 @@ Chỉ chạy khi **game đang mở**. Tắt máy không nở cá và không làm
 ### Điều kiện
 
 - Cần **một trống và một mái trưởng thành cùng loài** (`size` không có hoặc ≥ 1). Bé chưa đủ 1 thì chưa đẻ. Cùng giới thì không đẻ (`breedPairOf` trong `game.js`)
-- **Dấu hiệu giới tính** (chỉ khi trưởng thành, hệ số `SEX_TRAITS` trong `config.js`): trống có vây đuôi/lưng to hơn và màu rực hơn; mái có thân tròn hơn và má hồng đậm hơn. Cá con trông trung tính. Danh sách **Cá trong bể** hiện ♂/♀
+- **Dấu hiệu giới tính** (chỉ khi trưởng thành, hệ số `SEX_TRAITS` trong `config.js`): mái có thân tròn hơn. Cá vẽ bằng ảnh nên vây to hơn của cá trống, màu rực hơn và má hồng chỉ hiện ở bản vẽ Canvas dự phòng. Cá con trông trung tính. Danh sách **Cá trong bể** hiện ♂/♀
 - Cần **nhà**: ít nhất **2** món đã đặt trên cát (`BREED_HOME_MIN`). Đồ còn trong kho chưa tính. Thiếu thì giờ chờ dừng, hint “Đặt thêm đồ lên cát để bố mẹ có nhà nhé”
 - Độ no **trên 40** và nước **sạch hơn 50**. Thiếu thì giờ chờ dừng, hint “Bố mẹ cần no và nước trong hơn đã”
 - **Lần đầu** của loài: chờ **8 phút** (`BREED_DELAY_SEC`). Hint “Bố mẹ đang ở bên nhau… khoảng N phút nữa”. `pairWait` lưu trong save
 - **Những lần sau:** nghỉ **2 giờ** đồng hồ (`BREED_COOLDOWN_SEC`). Hết giờ lúc tắt máy thì chưa nở. Buổi sau cần thêm **3 phút** chơi (`BREED_RETURN_DELAY_SEC`)
-- Mỗi lần **1 con** (`BROOD_SIZE`), cắt nếu bể đã đủ `MAX_FISH` (11). Màu lấy từ bố hoặc mẹ
+- Mỗi lần **1 con** (`BROOD_SIZE`), cắt nếu bể đã đủ `MAX_FISH` (11). Field `color` lấy từ bố hoặc mẹ (hình vẫn theo loài)
 - Bé bắt đầu ở `size` **0.1**. Lớn `BABY_GROW_PER_SEC` **0.0002** mỗi giây đang mở: lên 0.5 (tự bơi, không bám bố mẹ) khoảng **33 phút**, lên 1.0 (trưởng thành) khoảng **75 phút**
 
 ## Thả về biển

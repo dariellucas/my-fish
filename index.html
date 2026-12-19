@@ -37,7 +37,8 @@
           <div id="sex-picks" class="chip-row"></div>
         </div>
 
-        <div class="field">
+        <!-- Cá vẽ bằng ảnh nên màu cố định theo loài; giữ ô để không phải sửa main.js -->
+        <div class="field" hidden>
           <span>Màu sắc</span>
           <div id="color-picks" class="color-row"></div>
         </div>
@@ -143,7 +144,7 @@
           <span>Loại cá</span>
           <div id="modal-species" class="chip-row"></div>
         </div>
-        <div class="field">
+        <div class="field" hidden>
           <span>Màu sắc</span>
           <div id="modal-colors" class="color-row"></div>
         </div>
@@ -221,7 +222,7 @@
             <p class="breed-guide-title">Muốn có cá con?</p>
             <ul id="breed-checklist" class="breed-checklist"></ul>
             <p class="breed-guide-note">
-              Mua để chọn loài, giới tính và màu. Cần một trống và một mái cùng loài. Cá con sinh trong bể không tốn xu nếu chăm tốt.
+              Mua để chọn loài và giới tính. Cần một trống và một mái cùng loài. Cá con sinh trong bể không tốn xu nếu chăm tốt.
             </p>
           </div>
           <canvas id="fish-shop-preview" width="320" height="96" aria-hidden="true"></canvas>
@@ -238,7 +239,7 @@
             <span>Giới tính</span>
             <div id="fish-shop-sex" class="chip-row"></div>
           </div>
-          <div class="field">
+          <div class="field" hidden>
             <span>Màu sắc</span>
             <div id="fish-shop-colors" class="color-row"></div>
           </div>

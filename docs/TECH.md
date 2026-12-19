@@ -1,7 +1,7 @@
 # My Fish — Kỹ thuật
 
 > Cập nhật khi đổi stack, cấu trúc file, hoặc cách lưu dữ liệu.  
-> Lần rà soát gần nhất: 2026-12-18 (giới tính cá)
+> Lần rà soát gần nhất: 2026-12-19 (cá vẽ bằng ảnh PNG)
 
 ## Stack
 
@@ -40,7 +40,7 @@ Fish-app/
     ├── config.js       # SPECIES, COLORS, economy, DIALOGUE
     ├── storage.js      # load/save state
     ├── game.js         # Loop, feed, fetch, hunger/mood tick
-    ├── fish.js         # Cá procedural + hành vi bơi
+    ├── fish.js         # Vẽ cá (ảnh PNG + vẽ đè nét mặt; Canvas dự phòng) + hành vi bơi
     ├── brain.js        # AI cá: tính cách, utility AI, bầy đàn (boids)
     ├── look.js         # Gen ngoại hình: makeLook, mixLook, lookFromId, sanitizeLook
     ├── face.js         # Nét mặt: tham số liên tục, cảm xúc / phản ứng, easing
@@ -49,7 +49,9 @@ Fish-app/
     ├── speech.js       # Manga speech bubbles
     ├── jobs.js         # Pool job local + chấm đáp án
     ├── jobs-remote.js  # Fetch Sheet qua Apps Script + cache
-    └── ui.js           # Meters, chips màu/loài, preview
+    └── ui.js           # Meters, chips loài/giới tính, preview
+assets/fish/            # Ảnh cá PNG nền trong suốt + source.png (ảnh mẫu)
+tools/cut-fish-sprites.py  # Cắt ảnh mẫu thành 5 PNG
 ```
 
 ## Vòng lặp game
@@ -96,7 +98,16 @@ Fish-app/
 - `sex` là `"m"` hoặc `"f"` (`SEX`, `isSex`, `SEX_TRAITS` trong [`js/config.js`](../js/config.js)). Cá chính: `state.sex`. Cá mua / con: `record.sex`. `companionView` đưa `sex` vào `fish.state.sex` để cá chính và cá mua dùng chung một cách đọc.
 - `storage.js` (`migrateSex`) gán giới cho save cũ: giới ngược với con gần nhất cùng loài.
 - `Game.breedPairOf(parents)` trả `{ male, female }` hoặc `null`; mọi chỗ kiểm tra điều kiện đẻ dùng hàm này. `spawnBrood` nhận `[trống, mái]`, bé random `sex`.
-- `Fish.look` nhân `SEX_TRAITS` vào look gốc (có cache) và `Fish.displayColor` làm cá trống rực hơn, chỉ khi `scaleMul >= 1` (trưởng thành).
+- `Fish.look` nhân `SEX_TRAITS` vào look gốc (có cache), chỉ khi `scaleMul >= 1` (trưởng thành). Với ảnh PNG chỉ `bodyH` (mái tròn hơn) còn thấy được.
+
+## Hình cá (ảnh PNG)
+
+- Ảnh: `assets/fish/goldfish.png`, `clownfish.png`, `betta.png`, `neon.png`, `platy.png` (cá mún, shape `blob`). Cá trong ảnh **quay mặt sang trái**; `Fish.draw` lật ngang.
+- Tạo lại ảnh: đặt ảnh mẫu mới (5 con, hàng trên cá vàng / cá hề / betta, hàng dưới neon / mún, nền trong suốt hoặc trắng) vào `assets/fish/source.png` rồi chạy `python tools/cut-fish-sprites.py` (cần `python -m pip install pillow`).
+- `SPRITE_META` trong [`js/fish.js`](../js/fish.js) phải đo lại sau khi đổi ảnh: `box` là khung thân (không tính đuôi, vây) theo pixel ảnh; mắt / miệng tính theo phần của khung thân từ tâm, x dương = phía mõm; `skin` là màu da quanh mắt / miệng. `tall` trong `SPECIES` chỉnh sao cho `42 * tall / (78 * body)` bằng tỉ lệ cao / dài của `box`.
+- `Fish.draw`: co ảnh để `box` khớp `bodyW x bodyH` (nên cá vẫn lớn, gầy khi đói, theo gen), rồi `paintSpriteFace` vẽ đè mí mắt (chớp, nháy, buồn ngủ, sụp mí), miệng há (ăn, hắt xì, ngạc nhiên), miệng mếu (`mouthCurve < -0.3`), nước mắt, mồ hôi. Ảnh chưa tải xong thì vẽ `SPECIES_ART` (Canvas).
+- `Fish.mouthLocal()` lấy miệng từ `SPRITE_META` khi có ảnh; ăn mồi, ngậm ngọc, hắt xì đều dùng nó.
+- Màu cố định theo loài: `tint` trong `SPECIES`. Ô chọn màu ẩn trong `index.html`; field `color` vẫn lưu để không phải đổi save.
 
 ## Persist
 

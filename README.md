@@ -2,7 +2,7 @@
 
 Game nuôi cá thư giãn trên trình duyệt (tối ưu iPad / Safari), tiếng Việt.
 
-Người chơi đặt tên cá, chọn chủng loại + màu, cho ăn, chơi ném bóng, và **đi làm** (freelancer) để kiếm **xu** mua thức ăn.
+Người chơi đặt tên cá, chọn chủng loại + giới tính, cho ăn, chơi ném bóng, và **đi làm** (freelancer) để kiếm **xu** mua thức ăn.
 
 ## Chơi online
 

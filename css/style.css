@@ -123,6 +123,10 @@ html, body {
   gap: 8px;
 }
 
+.field[hidden] {
+  display: none;
+}
+
 .field > span {
   font-size: 0.92rem;
   font-weight: 800;
