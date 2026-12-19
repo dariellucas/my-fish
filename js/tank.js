@@ -14,7 +14,11 @@ function ensureTankBg() {
   const img = new Image();
   img.decoding = "async";
   img.onload = () => {
-    tankBgImage = img;
+    try {
+      tankBgImage = composeTankBg(img);
+    } catch {
+      tankBgImage = img;
+    }
     tankBgLoading = false;
   };
   img.onerror = () => {
@@ -23,6 +27,137 @@ function ensureTankBg() {
   };
   img.src = TANK_BG_SRC;
   return null;
+}
+
+/** Độ mờ hậu cảnh (càng lớn càng mờ) và độ sáng thêm cho phần nước */
+const BG_BLUR_DIVISOR = 14;
+const BG_BRIGHT_ALPHA = 0.26;
+
+/**
+ * Ghép nền: nước phía sau làm mờ + sáng hơn, phần cát dưới đáy giữ nguyên ảnh gốc.
+ * Đường mép cát được dò theo màu (cát ấm: R > B), nên không phụ thuộc kích thước ảnh.
+ */
+function composeTankBg(img) {
+  const iw = img.naturalWidth || img.width;
+  const ih = img.naturalHeight || img.height;
+
+  const sharp = document.createElement("canvas");
+  sharp.width = iw;
+  sharp.height = ih;
+  const sctx = sharp.getContext("2d", { willReadFrequently: true });
+  sctx.drawImage(img, 0, 0, iw, ih);
+
+  // Dò mép trên của cát theo từng cột
+  const data = sctx.getImageData(0, 0, iw, ih).data;
+  const top = new Float32Array(iw);
+  const startY = Math.floor(ih * 0.55);
+  for (let x = 0; x < iw; x++) {
+    let found = ih * 0.78;
+    for (let y = startY; y < ih - 3; y++) {
+      let run = 0;
+      for (let k = 0; k < 3; k++) {
+        const i = ((y + k) * iw + x) * 4;
+        if (data[i] - data[i + 2] > 28) run++;
+      }
+      if (run === 3) {
+        found = y;
+        break;
+      }
+    }
+    top[x] = found;
+  }
+  // làm mượt đường mép
+  const smooth = new Float32Array(iw);
+  const r = Math.max(3, Math.round(iw * 0.006));
+  for (let x = 0; x < iw; x++) {
+    let sum = 0;
+    let n = 0;
+    for (let k = -r; k <= r; k++) {
+      const xx = Math.min(iw - 1, Math.max(0, x + k));
+      sum += top[xx];
+      n++;
+    }
+    smooth[x] = sum / n;
+  }
+
+  const sandPath = (c, lift = 0) => {
+    c.beginPath();
+    c.moveTo(0, ih);
+    for (let x = 0; x < iw; x++) c.lineTo(x, smooth[x] - lift);
+    c.lineTo(iw, ih);
+    c.closePath();
+  };
+
+  // Màu nước ngay trên mép cát để lấp chỗ cát khi làm mờ (tránh viền cam)
+  let ar = 0;
+  let ag = 0;
+  let ab = 0;
+  let an = 0;
+  for (let x = 0; x < iw; x += 8) {
+    const y = Math.max(0, Math.floor(smooth[x] - 14));
+    const i = (y * iw + x) * 4;
+    ar += data[i];
+    ag += data[i + 1];
+    ab += data[i + 2];
+    an++;
+  }
+  const waterFill = `rgb(${Math.round(ar / an)}, ${Math.round(ag / an)}, ${Math.round(ab / an)})`;
+
+  // Nguồn làm mờ: ảnh gốc, cát được thay bằng màu nước
+  const src = document.createElement("canvas");
+  src.width = iw;
+  src.height = ih;
+  const srcCtx = src.getContext("2d");
+  srcCtx.drawImage(sharp, 0, 0);
+  srcCtx.fillStyle = waterFill;
+  sandPath(srcCtx, 2);
+  srcCtx.fill();
+
+  // Mờ bằng cách thu nhỏ rồi phóng to (chạy trên mọi trình duyệt), 2 lượt cho mượt
+  const blurred = document.createElement("canvas");
+  blurred.width = iw;
+  blurred.height = ih;
+  const bctx = blurred.getContext("2d");
+  bctx.imageSmoothingEnabled = true;
+  bctx.imageSmoothingQuality = "high";
+  let cur = src;
+  for (const div of [BG_BLUR_DIVISOR, BG_BLUR_DIVISOR * 1.6]) {
+    const sw = Math.max(8, Math.round(iw / div));
+    const sh = Math.max(8, Math.round(ih / div));
+    const small = document.createElement("canvas");
+    small.width = sw;
+    small.height = sh;
+    const smallCtx = small.getContext("2d");
+    smallCtx.imageSmoothingEnabled = true;
+    smallCtx.imageSmoothingQuality = "high";
+    smallCtx.drawImage(cur, 0, 0, sw, sh);
+    bctx.clearRect(0, 0, iw, ih);
+    bctx.drawImage(small, 0, 0, iw, ih);
+    cur = blurred;
+  }
+
+  // Làm sáng: phủ trắng-cyan nhẹ, sáng hơn ở phía trên
+  const glow = bctx.createLinearGradient(0, 0, 0, ih);
+  glow.addColorStop(0, `rgba(235, 252, 255, ${BG_BRIGHT_ALPHA + 0.1})`);
+  glow.addColorStop(1, `rgba(190, 240, 255, ${BG_BRIGHT_ALPHA})`);
+  bctx.fillStyle = glow;
+  bctx.fillRect(0, 0, iw, ih);
+
+  // Cắt bỏ phần cát khỏi lớp mờ
+  bctx.globalCompositeOperation = "destination-out";
+  bctx.fillStyle = "#000";
+  sandPath(bctx, 0);
+  bctx.fill();
+  bctx.globalCompositeOperation = "source-over";
+
+  // Ảnh cuối: cát gốc ở dưới, nước mờ sáng phủ lên
+  const out = document.createElement("canvas");
+  out.width = iw;
+  out.height = ih;
+  const octx = out.getContext("2d");
+  octx.drawImage(sharp, 0, 0);
+  octx.drawImage(blurred, 0, 0);
+  return out;
 }
 
 ensureTankBg();
@@ -82,7 +217,7 @@ export class Tank {
     const dirt = 1 - cleanliness / 100;
     const bg = ensureTankBg();
 
-    if (bg && bg.complete && bg.naturalWidth > 0) {
+    if (bg && (bg.naturalWidth || bg.width) > 0) {
       drawCoverImage(ctx, bg, w, h, cx * 0.22, cy * 0.18);
       // Giữ màu tươi khi sạch; khi bẩn phủ nhẹ tông rêu
       if (dirt > 0.02) {
